@@ -26,10 +26,16 @@ First configure clones raylib/imgui/rlImGui/json — slow once, cached after.
 - **Dense iteration:** a sparse-set (`dense`/`denseSlot`) gives systems a contiguous list of live indices, so a tick scales with `aliveCount`, not capacity.
 - **Systems** are plain functions over the arrays (src/systems/): Movement, Input, Control, AI, Collision, Lifetime, Animator, Juice, Render, Camera; scene-level ones (Combat, Triggers, Reactions) take the whole `Scene`. The schedule lives in `sceneFixedUpdate` (src/scene/Scene.cpp).
 - **Input under the fixed timestep (src/systems/Input.*):** the sim is 60Hz but the render loop runs at refresh, so the fixed-update body runs 0..N times/frame. `IsKeyPressed` is an edge (true one frame), so reading it inside the step drops/repeats presses. A reusable three-stage layer fixes it: **bind** (`InputBindings`: logical `InputAction`s -> keys, rebindable); **sample** (`inputSample`, once per frame in `onFrameStart` — the only hardware read; latches edge presses into a per-action buffer); **consume** (per step: `inputStep` ages buffers in sim time, `playerIntentUpdate` in Control.cpp builds player `Intent` via pure queries `inputAxis`/`inputHeld`/`inputBuffered`+`inputConsume`). The jump buffer is one instance of the generic per-action buffer (consumed when a jump is allowed: grounded, coyote time or air jump; cleared on consume). Rule: sample edges at frame rate, consume in the fixed step. Add an action = extend the enum + bind a key; add a device = extend `inputSample`.
-- **Entity groups:** `worldBeginTick` fills `World.actors/bullets/triggers` once per tick; loop those, not the whole dense list, unless a system really touches everything. Move an entity with `worldPlace` (sets `pos` and `prevPos`), or it will be drawn sliding.
+- **Entity groups:** `worldBeginTick` fills `World.actors/bullets/triggers/wounded` once per tick; loop those, not the whole dense list, unless a system really touches everything. Move an entity with `worldPlace` (sets `pos` and `prevPos`), or it will be drawn sliding.
 - **Events:** systems call `eventEmit`; `kReactions` (src/scene/Reactions.cpp) maps each event to sound, particles, shake, score. Don't play sounds or spawn particles from systems.
 - **Tables over branches:** AI brains (`kBehaviors`), triggers (`kEffects`), reactions, and `RoleDef` (animations + body size per `Role`, from the manifest) are all indexed by enum. Keep table and enum order in sync.
 - **Rewind:** everything that must rewind lives in `World`, `PlayerMotion` or `RunState`; state added elsewhere on `Scene` won't.
+- **Story content (src/rpg/, assets/data/):** items, characters, dialogue and quests are JSON parsed into a typed `Catalog`; unknown references fail the load. Items, choices and quest rewards share one `Effect`/`Condition` vocabulary (`Rules.hpp`, executed in `scene/Effects.cpp`). `src/rpg/` never includes `Scene`.
+- **UI never edits the simulation:** screens push `Command`s (`scene/Commands.hpp`) and call `sceneMenuUpdate` while the game is frozen.
+- **Stats are derived:** read `s.stats`, not `s.player`, for anything gear can change; it is rebuilt every tick.
+- **Enemy brains (src/systems/brains/):** guard = state machine, warden = behaviour tree, mender = utility scores, seeker = flow field. Per-role health, size and light come from the manifest.
+- **Shaders (gfx/PostFx.*):** a pass is a `.fs` file plus a row in `kPasses`; it must be optional.
+- New pattern or example = add it to `docs/patterns.md`.
 - Built for **thousands of entities at 60fps** — dense array iteration, sprites bucketed by texture for draw batching, and a uniform **spatial grid** broad-phase (src/scene/SpatialGrid) that buckets the level's static solids so collision tests only nearby ones.
 
 ## Layers — separation of concerns
@@ -57,13 +63,14 @@ First configure clones raylib/imgui/rlImGui/json — slow once, cached after.
 ## Layout
 - `src/core/` — App (window + loop + fixed timestep, `AppCallbacks`), Time, Types (Entity handle).
 - `src/world/` — World SoA (generational handles + sparse-set) + Components.
-- `src/scene/` — Scene (gameplay owner + schedule), Level, TileMap, SpatialGrid, LevelLoad, AssetManifest, Spawn, Combat, Triggers, Reactions, Rewind, Campaign.
-- `src/ui/` — Screens (menu/play/pause/results), Hud.
+- `src/scene/` — Scene (gameplay owner + schedule), Level, TileMap, SpatialGrid, LevelLoad, AssetManifest, Spawn, Combat, Triggers, Reactions, Rewind, Commands, Effects, Quests, Conversation, Lights, Campaign.
+- `src/rpg/` — Catalog, Inventory, Rules, Adventure, Stats, SaveGame.
+- `src/ui/` — Screens (menu/play/pause/results), BagScreen, DialogueScreen, Widgets, Hud.
 - `tests/` — headless suites; `campaign` proves each level can be finished via `tools/LevelSolver.hpp`.
 - `tools/` — bench, capture, LevelSolver.
 - `src/systems/` — Movement, Input, Control, AI, Collision, Lifetime, Animator, Juice (squash & stretch), Render, Camera.
 - `src/gfx/` — TextureCache, SpriteSheet, AnimationDef/Bank (call `bankBake` after editing defs), Particles.
-- `src/debug/` — DebugLayer (injectable pass), DebugUI, SpriteEditor.
+- `src/debug/` — DebugLayer (injectable pass), DebugUI, SpriteEditor, AIOverlay (F3).
 - `src/main.cpp` — composition root.
 - `assets/levels/` — level JSON (text tile rows, or world bounds + solids + spawn; grid cell size).
 - `assets/sprites/` — PNGs + JSON sidecars + `manifest.json` (sheets + role→anim map).

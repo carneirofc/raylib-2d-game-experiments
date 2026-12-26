@@ -1,7 +1,10 @@
 # sidescroler
 
 A 2D sprite-based sidescroller written from scratch in **C++23** — no game engine.
-Built as a data-oriented (ECS-lite) sandbox aimed at thousands of entities at 60fps.
+Built as a data-oriented (ECS-lite) sandbox aimed at thousands of entities at 60fps, and as
+a reference for studying game programming patterns.
+
+> **Here to learn?** Start with the [pattern study guide](docs/patterns.md).
 
 ## What it is
 
@@ -19,8 +22,15 @@ Built as a data-oriented (ECS-lite) sandbox aimed at thousands of entities at 60
 - **Game feel ("juice").** A per-entity spring (`SpriteFx`) drives squash & stretch,
   a velocity lean, idle breathing, a hit-flash, and camera shake — kicked by gameplay
   events (jump, land, fire, hit) and tunable live. See [Juice](#juice--squash-stretch--game-feel).
-- **A small campaign.** Two tile levels with coins, hearts, springs, spikes, checkpoints
-  and a goal, plus the original level as a crowd sandbox.
+- **A small campaign.** Three tile levels with coins, hearts, springs, spikes, checkpoints,
+  a boss and a goal, plus the original level as a crowd sandbox.
+- **A story.** Characters to talk to, branching dialogue, quests and three endings, all in
+  `assets/data/*.json`. Progress is saved at the start of each level.
+- **An inventory.** Consumables, wearable gear that changes your stats, and quest items.
+- **Four kinds of enemy AI.** A state machine, a behaviour tree, utility scoring and a flow
+  field, next to the simpler brains. F3 draws what they are thinking.
+- **Shaders.** Dynamic lights in dark levels, a rewind effect, a low-health pulse and an
+  optional CRT look.
 - **Time rewind.** Hold R to run the last seconds backwards, even after dying. See
   [Time rewind](#time-rewind).
 - **Game states + menu.** A small state *stack* (menu → play → pause) with a navigable
@@ -91,9 +101,12 @@ build/sidescroler.exe        # run from the repo root (assets resolve relative t
 - **Rewind:** hold R (coins and checkpoints refill the meter)
 - **Stomp:** land on an enemy
 - **Fire:** J / Left-Ctrl (held = autofire)
+- **Talk:** E next to a character
+- **Bag:** Tab / I (Enter uses or wears, M moves, X drops); **Q** uses the first consumable
 - **Menu / pause:** Enter confirms, ↑/↓ select, **Esc** pauses in-game / backs out of menus
 - **F1:** toggle debug HUD (FPS, entity counts, spawn/despawn, physics + **juice** tuning, inspector)
 - **F2:** toggle sprite/animation editor (re-slice grid, edit anims, live preview, save to JSON)
+- **F3:** toggle the AI overlay (sight cones, states, flow field)
 
 ## Layout
 
@@ -101,10 +114,11 @@ build/sidescroler.exe        # run from the repo root (assets resolve relative t
 |-----|----------------|
 | `src/core/`    | `App` (window + main loop + fixed timestep, driven by `AppCallbacks`), `StateStack`, `Time`, `Types` (entity handle). Generic — no dependency on the layers below. |
 | `src/world/`   | `World` struct-of-arrays (generational handles + sparse-set) and POD `Components`. |
-| `src/scene/`   | `Scene` (owns gameplay state + the system schedule), `Level`, `TileMap`, `SpatialGrid`, `LevelLoad`, `AssetManifest`, `Spawn`, `Combat`, `Triggers`, `Reactions`, `Rewind`. |
+| `src/scene/`   | `Scene` (owns gameplay state + the system schedule), `Level`, `TileMap`, `SpatialGrid`, `LevelLoad`, `AssetManifest`, `Spawn`, `Combat`, `Triggers`, `Reactions`, `Rewind`, `Commands`, `Effects`, `Quests`, `Conversation`, `Lights`. |
 | `src/systems/` | Plain functions over the arrays: `Input`, `Control`, `AI`, `Movement`, `Collision`, `Lifetime`, `Animator`, `Juice` (squash & stretch), `Render`, `Camera`. |
-| `src/gfx/`     | `TextureCache`, `SpriteSheet`, `AnimationDef` / `AnimationBank`, `Particles`. |
-| `src/ui/`      | `Screens` (menu, options, pause, play, results) and the in-game `Hud`. |
+| `src/gfx/`     | `TextureCache`, `SpriteSheet`, `AnimationDef` / `AnimationBank`, `Particles`, `PostFx` (shader chain). |
+| `src/rpg/`     | `Catalog` (items, characters, dialogue, quests), `Inventory`, `Rules`, `Stats`, `SaveGame`. No dependency on `Scene`. |
+| `src/ui/`      | `Screens` (menu, options, pause, play, results), `BagScreen`, `DialogueScreen`, `Widgets` and the in-game `Hud`. |
 | `src/debug/`   | `DebugLayer` (injectable pass), `DebugUI`, `SpriteEditor`. |
 | `src/main.cpp` | Composition root — wires `Scene` + `DebugLayer` into the `App` callbacks. |
 | `assets/`      | `levels/*.json` (world bounds, solids, spawn, grid) and `sprites/` (PNGs, JSON sidecars, `manifest.json`). |
@@ -117,8 +131,9 @@ the fixed-timestep loop and knows nothing about gameplay. Each tick, `sceneFixed
 runs the systems in a fixed order:
 
 ```
-snapshot -> begin -> ai -> intent -> control -> weapon -> movement -> collision -> triggers
-  -> combat -> contact -> lifetime -> flush -> animator -> juice -> particles -> reactions
+snapshot -> begin -> commands -> ai -> intent -> control -> weapon -> support -> movement
+  -> collision -> triggers -> combat -> contact -> lifetime -> flush -> animator -> juice
+  -> particles -> quests -> reactions
 ```
 
 Systems communicate only through the `World` arrays. The `Intent` component is the seam
@@ -156,10 +171,17 @@ A level is JSON whose `tiles.rows` are drawn in text, one character per 36 px ti
 | `C` | checkpoint | `G` | goal |
 | `p` | patrol | `c` | chaser |
 | `s` | sentry | `f` | flyer |
-| `r` | coward | `, ; T t m >` | decoration |
+| `r` | coward | `g` | guard |
+| `k` | seeker | `n` | mender |
+| `W` | warden | `, ; T t m >` | decoration |
+
+`tiles.legend` gives other characters a meaning, for example `"1": { "enemy": "guard", "drop":
+"meadow_shard" }`, `{ "item": "glowcap" }` or `{ "npc": "mossa" }`. A level can also set `intro`
+and `outro` dialogue, a `goalItem` the goal asks for, and an `ambient` light colour below 1 to
+make it dark.
 
 Tile edges are picked from their neighbours, and touching solids are merged into large
-rectangles before they reach the collision grid. `theme` is `grass`, `sand` or `snow`. Add
+rectangles before they reach the collision grid. `theme` is `grass`, `sand`, `snow` or `cave`. Add
 the file to `src/scene/Campaign.hpp` to put it in the game and under the `campaign` test.
 
 ### Input under a fixed timestep
@@ -231,9 +253,9 @@ Enemy brains are plain functions in a table (`src/systems/AI.cpp`), picked per e
 
 1. **Name it** — append to `AIBehavior` in `world/Components.hpp`.
 2. **Write it** — one function that reads the world and fills `intent[self]`.
-3. **Register it** — add it to `kBehaviors`, and its level name to `aiBehaviorFromName`.
-4. **Dress it** — add a role with animations and a body size to `assets/sprites/manifest.json`
-   and its name to `kRoleNames`.
+3. **Register it** — add it to `kBehaviors`, and its name to `kBehaviorNames`.
+4. **Dress it** — add a role with animations, a body size and health to
+   `assets/sprites/manifest.json` and its name to `kRoleNames`.
 
 Pickups and hazards work the same way: append to `TriggerKind` and add one function to
 `kEffects` in `src/scene/Triggers.cpp`.

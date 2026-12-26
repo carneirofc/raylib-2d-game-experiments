@@ -11,6 +11,7 @@ links for the techniques this project leans on.
 |-----|--------------|
 | [README.md](../README.md) | Project overview, build/run, controls, layout, architecture deep-dives (input layer, juice, extending AI). |
 | [CLAUDE.md](../CLAUDE.md) | Contributor/agent guide — conventions and the data-oriented design rules. |
+| [patterns.md](patterns.md) | Study guide: every design pattern in the project, where it lives, its trade-offs and exercises. |
 | **docs/references.md** (this page) | Dependency pins, release pipeline, upgrade notes, external references. |
 
 ## Dependencies (pinned)
