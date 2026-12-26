@@ -5,7 +5,7 @@
 ## Stack
 - **C++23**, g++ 15.1.0 (MinGW) on Windows.
 - **raylib 5.5** — window/render/input/audio.
-- **Dear ImGui 1.92.1** + **rlImGui** (pinned to `main`) — debug UI + sprite/anim editor.
+- **Dear ImGui 1.92.1** + **rlImGui** (pinned to commit `ef129d1`) — debug UI + sprite/anim editor.
 - **nlohmann/json 3.11.3** — sprite/anim sidecar files.
 - **CMake 4.x** + FetchContent — deps fetched at configure time, no manual installs.
 
@@ -14,6 +14,8 @@
 cmake -S . -B build -G "MinGW Makefiles"
 cmake --build build -j
 ```
+Tests: `ctest --test-dir build -j` (headless). Benchmark: `-DSC_BUILD_TOOLS=ON`, then `build/tools/bench` from the repo root.
+
 Binary: `build/sidescroler.exe`. Assets copied to `build/assets/` post-build.
 
 First configure clones raylib/imgui/rlImGui/json — slow once, cached after.
@@ -22,9 +24,13 @@ First configure clones raylib/imgui/rlImGui/json — slow once, cached after.
 - `World` (src/world/) owns **struct-of-arrays**: parallel arrays indexed by `EntityIndex`. No per-entity heap, no polymorphism. Free-list recycles slots; a per-slot **generation** counter invalidates stale handles.
 - **Identity:** `EntityIndex` (raw slot) for hot iteration; `Entity{index,gen}` for stored references (player, inspector). `worldResolve(handle)` validates the generation — a recycled slot never aliases a stale reference.
 - **Dense iteration:** a sparse-set (`dense`/`denseSlot`) gives systems a contiguous list of live indices, so a tick scales with `aliveCount`, not capacity.
-- **Systems** are plain functions over the arrays (src/systems/): Movement, Input, AI, Collision, Combat, Lifetime, Animator, Juice, Render, Camera. The schedule lives in `sceneFixedUpdate` (src/scene/Scene.cpp).
-- **Input under the fixed timestep (src/systems/Input.*):** the sim is 60Hz but the render loop runs at refresh, so the fixed-update body runs 0..N times/frame. `IsKeyPressed` is an edge (true one frame), so reading it inside the step drops/repeats presses. A reusable three-stage layer fixes it: **bind** (`InputBindings`: logical `InputAction`s -> keys, rebindable); **sample** (`inputSample`, once per frame in `onFrameStart` — the only hardware read; latches edge presses into a per-action buffer); **consume** (per step: `inputStep` ages buffers in sim time, `inputUpdate` builds player `Intent` via pure queries `inputAxis`/`inputHeld`/`inputBuffered`+`inputConsume`). The jump buffer is one instance of the generic per-action buffer (consumed when grounded, cleared on consume). Rule: sample edges at frame rate, consume in the fixed step. Add an action = extend the enum + bind a key; add a device = extend `inputSample`.
-- Built for **thousands of entities at 60fps** — dense array iteration, single texture atlas for draw batching, and a uniform **spatial grid** broad-phase (src/scene/SpatialGrid) that buckets the level's static solids so collision tests only nearby ones.
+- **Systems** are plain functions over the arrays (src/systems/): Movement, Input, Control, AI, Collision, Lifetime, Animator, Juice, Render, Camera; scene-level ones (Combat, Triggers, Reactions) take the whole `Scene`. The schedule lives in `sceneFixedUpdate` (src/scene/Scene.cpp).
+- **Input under the fixed timestep (src/systems/Input.*):** the sim is 60Hz but the render loop runs at refresh, so the fixed-update body runs 0..N times/frame. `IsKeyPressed` is an edge (true one frame), so reading it inside the step drops/repeats presses. A reusable three-stage layer fixes it: **bind** (`InputBindings`: logical `InputAction`s -> keys, rebindable); **sample** (`inputSample`, once per frame in `onFrameStart` — the only hardware read; latches edge presses into a per-action buffer); **consume** (per step: `inputStep` ages buffers in sim time, `playerIntentUpdate` in Control.cpp builds player `Intent` via pure queries `inputAxis`/`inputHeld`/`inputBuffered`+`inputConsume`). The jump buffer is one instance of the generic per-action buffer (consumed when a jump is allowed: grounded, coyote time or air jump; cleared on consume). Rule: sample edges at frame rate, consume in the fixed step. Add an action = extend the enum + bind a key; add a device = extend `inputSample`.
+- **Entity groups:** `worldBeginTick` fills `World.actors/bullets/triggers` once per tick; loop those, not the whole dense list, unless a system really touches everything. Move an entity with `worldPlace` (sets `pos` and `prevPos`), or it will be drawn sliding.
+- **Events:** systems call `eventEmit`; `kReactions` (src/scene/Reactions.cpp) maps each event to sound, particles, shake, score. Don't play sounds or spawn particles from systems.
+- **Tables over branches:** AI brains (`kBehaviors`), triggers (`kEffects`), reactions, and `RoleDef` (animations + body size per `Role`, from the manifest) are all indexed by enum. Keep table and enum order in sync.
+- **Rewind:** everything that must rewind lives in `World`, `PlayerMotion` or `RunState`; state added elsewhere on `Scene` won't.
+- Built for **thousands of entities at 60fps** — dense array iteration, sprites bucketed by texture for draw batching, and a uniform **spatial grid** broad-phase (src/scene/SpatialGrid) that buckets the level's static solids so collision tests only nearby ones.
 
 ## Layers — separation of concerns
 - `core/` (App, Time, Types) is **generic**: window + main loop + fixed timestep, driven by `AppCallbacks`. No includes of gfx/debug/systems/scene.
@@ -40,24 +46,27 @@ First configure clones raylib/imgui/rlImGui/json — slow once, cached after.
 
 ## Sprite distortion / "juice" (src/systems/Juice.*)
 - Image distortion is one mechanism: a **damped spring** per entity. `SpriteFx` (in Components.hpp) holds the spring scale + velocity and the per-frame render output (`drawX/drawY`, `lean`, `flash`). Gameplay events *kick* the spring; `juiceUpdate` springs it back to `(1,1)`, overshooting into a squash/stretch wobble.
-- **Kicks at the source:** jump→stretch (controlUpdate), land→squash scaled by impact speed (collisionUpdate, reads `v.y` before collision zeroes it), fire→recoil (weaponUpdate), hit→squash + white flash + camera shake (combatUpdate). Each is one `juiceKick`/`juiceFlash`/`sceneShake` call.
+- **Kicks at the source:** jump→stretch (controlUpdate), land→squash scaled by impact speed (collisionUpdate, reads `v.y` before collision zeroes it), fire→recoil (weaponUpdate), hit→squash + white flash (Combat.cpp). Each is one `juiceKick`/`juiceFlash` call; camera shake comes from the reaction table.
 - **Render** scales the AABB about a **feet pivot** (bottom-center) so squash plants and stretch grows up; composes with the `FLAG_FLIP_X` mirror. Idle breathe + velocity lean are layered on grounded actors without feeding back into the spring.
 - All constants live in `JuiceConfig` on the `Scene` — live-tunable in the F1 HUD ("Juice" section) and toggled from the in-game Options menu. New effect = add a kick at the event site (+ a `JuiceConfig` field if it needs a knob); no new system.
 
-## Game states & menu (src/core/GameState.hpp, src/main.cpp)
-- A **stack** of `GameState` (per-mode callback bundles): only the top state's `handleInput`/`update` run (a pushed Pause freezes the game beneath), but the whole stack renders bottom-up (Pause overlays the frozen game). Stack mutations are deferred via `pending` so they never run mid-iteration.
-- The composition root builds menu → play → pause + a navigable main menu (↑/↓/Enter) and an Options screen wired to the live `JuiceConfig`. Menu "Quit" sets a flag read by the generic `AppCallbacks::shouldQuit`.
+## Game states & menu (src/core/StateStack.hpp, src/ui/Screens.cpp)
+- A **stack** of `GameState` (per-mode callback bundles): only the top state's `handleInput`/`update` run (a pushed Pause freezes the game beneath), but the whole stack renders bottom-up (Pause overlays the frozen game). Stack mutations go through `stackRequest*`, applied at the next frame start, so they never run mid-iteration.
+- `src/ui/Screens.cpp` builds menu, options, play, pause and results from one `makeMenu` helper. Menu "Quit" sets a flag read by the generic `AppCallbacks::shouldQuit`.
 
 ## Layout
 - `src/core/` — App (window + loop + fixed timestep, `AppCallbacks`), Time, Types (Entity handle).
 - `src/world/` — World SoA (generational handles + sparse-set) + Components.
-- `src/scene/` — Scene (gameplay owner + schedule), Level, SpatialGrid, LevelLoad, AssetManifest, Spawn.
-- `src/systems/` — Movement, Input, AI, Collision, Combat, Lifetime, Animator, Juice (squash & stretch), Render, Camera.
-- `src/gfx/` — TextureCache, SpriteSheet, AnimationDef/Bank.
+- `src/scene/` — Scene (gameplay owner + schedule), Level, TileMap, SpatialGrid, LevelLoad, AssetManifest, Spawn, Combat, Triggers, Reactions, Rewind, Campaign.
+- `src/ui/` — Screens (menu/play/pause/results), Hud.
+- `tests/` — headless suites; `campaign` proves each level can be finished via `tools/LevelSolver.hpp`.
+- `tools/` — bench, capture, LevelSolver.
+- `src/systems/` — Movement, Input, Control, AI, Collision, Lifetime, Animator, Juice (squash & stretch), Render, Camera.
+- `src/gfx/` — TextureCache, SpriteSheet, AnimationDef/Bank (call `bankBake` after editing defs), Particles.
 - `src/debug/` — DebugLayer (injectable pass), DebugUI, SpriteEditor.
 - `src/main.cpp` — composition root.
-- `assets/levels/` — level JSON (world bounds, solids, spawn, grid cell size).
+- `assets/levels/` — level JSON (text tile rows, or world bounds + solids + spawn; grid cell size).
 - `assets/sprites/` — PNGs + JSON sidecars + `manifest.json` (sheets + role→anim map).
 
 ## Build options
-- `-DSC_ENABLE_DEBUG=OFF` compiles out the ImGui HUD + sprite editor pass (default ON).
+- `-DSC_ENABLE_DEBUG=OFF` leaves out the ImGui HUD + sprite editor pass and ImGui itself (default ON).

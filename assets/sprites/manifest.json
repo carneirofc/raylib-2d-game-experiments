@@ -1,10 +1,110 @@
 {
   "assetDir": "assets/sprites",
   "sheets": [
-    { "name": "player", "json": "assets/sprites/player.json", "generateIfMissing": true }
+    {
+      "name": "tiles",
+      "json": "assets/sprites/tiles.json"
+    },
+    {
+      "name": "characters",
+      "json": "assets/sprites/characters.json"
+    }
   ],
   "roles": {
-    "player": { "idle": "player:idle", "run": "player:run", "jump": "player:jump" },
-    "crowd":  { "idle": "player:idle" }
+    "player": {
+      "idle": "characters:hero_idle",
+      "run": "characters:hero_run",
+      "jump": "characters:hero_jump",
+      "size": [
+        28,
+        40
+      ]
+    },
+    "crowd": {
+      "idle": "characters:villager_run",
+      "size": [
+        28,
+        40
+      ]
+    },
+    "patrol": {
+      "idle": "characters:beetle_run",
+      "size": [
+        28,
+        24
+      ]
+    },
+    "chaser": {
+      "idle": "characters:crusher_idle",
+      "run": "characters:crusher_run",
+      "size": [
+        40,
+        38
+      ]
+    },
+    "sentry": {
+      "idle": "characters:turret_idle",
+      "size": [
+        28,
+        30
+      ]
+    },
+    "flyer": {
+      "idle": "characters:bat_fly",
+      "size": [
+        32,
+        28
+      ]
+    },
+    "coward": {
+      "idle": "characters:runner_idle",
+      "run": "characters:runner_run",
+      "size": [
+        28,
+        40
+      ]
+    },
+    "coin": {
+      "idle": "tiles:coin",
+      "size": [
+        24,
+        26
+      ]
+    },
+    "heart": {
+      "idle": "tiles:heart",
+      "size": [
+        28,
+        28
+      ]
+    },
+    "spikes": {
+      "idle": "tiles:spikes",
+      "size": [
+        26,
+        14
+      ]
+    },
+    "spring": {
+      "idle": "tiles:spring",
+      "size": [
+        30,
+        18
+      ]
+    },
+    "checkpoint": {
+      "idle": "tiles:checkpoint",
+      "size": [
+        32,
+        20
+      ]
+    },
+    "goal": {
+      "idle": "tiles:goal",
+      "size": [
+        30,
+        36
+      ]
+    }
   }
 }

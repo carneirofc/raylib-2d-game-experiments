@@ -15,7 +15,7 @@ namespace sc {
 struct GameState {
     std::function<void()>      handleInput; // top only: read keys, request transitions
     std::function<void(float)> update;      // top only: one fixed sim step
-    std::function<void()>      render;       // every layer, bottom-up
+    std::function<void(float)> render;       // every layer, bottom-up; arg = tick interpolation
     std::function<void()>      onEnter;      // pushed onto the stack
     std::function<void()>      onExit;       // popped off the stack
 };

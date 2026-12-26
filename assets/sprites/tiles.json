@@ -1,0 +1,57 @@
+{
+  "texture": "tiles.png",
+  "scale": 2.0,
+  "facesLeft": false,
+  "grid": {
+    "frameW": 18,
+    "frameH": 18,
+    "margin": 0,
+    "spacing": 0
+  },
+  "animations": {
+    "coin": {
+      "frames": [
+        151,
+        152
+      ],
+      "fps": 5,
+      "loop": true
+    },
+    "heart": {
+      "frames": [
+        44
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "spikes": {
+      "frames": [
+        68
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "spring": {
+      "frames": [
+        107
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "checkpoint": {
+      "frames": [
+        148
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "goal": {
+      "frames": [
+        111,
+        112
+      ],
+      "fps": 4,
+      "loop": true
+    }
+  }
+}

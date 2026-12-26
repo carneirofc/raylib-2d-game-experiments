@@ -13,6 +13,6 @@ void animatorUpdate(World& w, const AnimationBank& bank, float dt);
 void playAnim(World& w, EntityIndex e, int animId);
 
 // Step a single AnimState forward (shared by runtime + SpriteEditor preview).
-void stepAnim(AnimState& st, const AnimationDef& def, float dt);
+void stepAnim(AnimState& st, const AnimClip& clip, float dt);
 
 } // namespace sc

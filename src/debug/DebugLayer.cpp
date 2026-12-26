@@ -15,7 +15,7 @@ void debugApplyRequests(DebugLayer& d, Scene& s) {
     if (d.dbg.despawnRequest > 0) { despawnCrowd(s, d.dbg.despawnRequest); d.dbg.despawnRequest = 0; }
     if (d.dbg.enemyRequest > 0) {
         EntityIndex p = worldResolve(s.world, s.playerEntity);
-        Vector2 at = (p != INVALID_INDEX) ? Vector2{s.world.pos[p].x + 120.0f, s.world.pos[p].y - 80.0f}
+        Vector2 at = (p != INVALID_INDEX) ? Vector2{s.world.pos[p].x + 120.0f, s.world.pos[p].y - 40.0f}
                                           : s.spawn.player;
         for (int k = 0; k < d.dbg.enemyRequest; ++k)
             spawnEnemy(s, at, static_cast<std::uint8_t>(d.dbg.enemyBehavior));
@@ -23,8 +23,8 @@ void debugApplyRequests(DebugLayer& d, Scene& s) {
     }
 }
 
-void debugDraw(DebugLayer& d, Scene& s, int drawn) {
-    d.dbg.drawnLastFrame = drawn;
+void debugDraw(DebugLayer& d, Scene& s, const RenderStats& stats) {
+    d.dbg.lastFrame = stats;
     rlImGuiBegin();
     debugHud(d.dbg, s.world, s.phys, s.player, s.input, s.juice);
     spriteEditorDraw(d.editor, d.dbg.showSpriteEditor, s.bank, s.textures);

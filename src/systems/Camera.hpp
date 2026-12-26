@@ -1,12 +1,17 @@
 #pragma once
-#include "world/World.hpp"
 #include <raylib.h>
 
 namespace sc {
 
-// Centers the camera on the target entity (if the handle still resolves) and
-// keeps the view offset at screen center. No-op when the target is gone, so the
-// camera holds its last position instead of snapping to a recycled slot.
-void cameraFollow(Camera2D& cam, const World& w, Entity target, int screenW, int screenH);
+struct CameraConfig {
+    float viewHeight = 720.0f;
+    float stiffness  = 9.0f;
+};
+
+// Eases the camera toward `focus` at a frame-rate independent pace and keeps the
+// view inside the world. The zoom keeps the same amount of world visible at any
+// window size.
+void cameraFollow(Camera2D& cam, const CameraConfig& cfg, Vector2 focus, Vector2 worldSize,
+                  int screenW, int screenH, float frameSeconds);
 
 } // namespace sc

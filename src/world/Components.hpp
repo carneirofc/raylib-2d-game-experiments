@@ -12,7 +12,8 @@ enum EntityFlags : std::uint32_t {
     FLAG_FLIP_X   = 1u << 3, // draw mirrored horizontally
     FLAG_ENEMY    = 1u << 4, // driven by AI, hostile to the player
     FLAG_BULLET   = 1u << 5, // projectile: dies on contact, carries a team
-    FLAG_NOGRAVITY= 1u << 6, // movement skips gravity (bullets, flyers)
+    FLAG_NOGRAVITY= 1u << 6, // movement skips gravity (bullets, flyers, dashing player)
+    FLAG_TRIGGER  = 1u << 7, // static overlap zone: coins, spikes, springs, goal
 };
 
 // Entity "kind" is expressed through the flags above. The set FLAG_PLAYER and
@@ -30,7 +31,7 @@ enum Team : std::uint8_t {
 // Per-entity controller intent: what the controller wants this step, decoupled
 // from hardware. Written by Input (keyboard) or AI, consumed by control/weapon.
 struct Intent {
-    float moveX = 0.0f;   // -1..+1 desired horizontal direction
+    float moveX = 0.0f;   // signed fraction of the shared move speed (a dash exceeds 1)
     float moveY = 0.0f;   // -1..+1 desired vertical direction (flyers / FLAG_NOGRAVITY only)
     bool  jump  = false;  // jump requested this step (edge-triggered upstream)
     bool  fire  = false;  // wants to fire this step (gated by cooldown in weapon)
@@ -47,6 +48,32 @@ enum AIBehavior : std::uint8_t {
     AI_COUNT,      // keep last: size of the behaviour table.
 };
 
+enum TriggerKind : std::uint8_t {
+    TRIGGER_COIN = 0,
+    TRIGGER_HEART,
+    TRIGGER_SPIKES,
+    TRIGGER_SPRING,
+    TRIGGER_CHECKPOINT,
+    TRIGGER_GOAL,
+    TRIGGER_COUNT,
+};
+
+enum Role : std::uint8_t {
+    ROLE_PLAYER = 0,
+    ROLE_CROWD,
+    ROLE_BULLET,
+    ROLE_ENEMY_FIRST,
+    ROLE_TRIGGER_FIRST = ROLE_ENEMY_FIRST + AI_COUNT,
+    ROLE_COUNT = ROLE_TRIGGER_FIRST + TRIGGER_COUNT,
+};
+
+inline constexpr Role roleOfEnemy(std::uint8_t behavior) {
+    return static_cast<Role>(ROLE_ENEMY_FIRST + behavior);
+}
+inline constexpr Role roleOfTrigger(std::uint8_t kind) {
+    return static_cast<Role>(ROLE_TRIGGER_FIRST + kind);
+}
+
 // Per-entity AI memory. One SoA array; only enemies use it. `home` seeds
 // behaviours that anchor to a spot (patrol origin); `timer` is general-purpose
 // scratch (cooldowns, state dwell) for behaviours that need it.
@@ -56,9 +83,11 @@ struct AIState {
     float        home     = 0.0f; // world x the entity was spawned at
 };
 
+inline constexpr std::uint16_t NO_ANIM = 0xFFFF;
+
 // Per-entity animation playback state. POD, lives in SoA arrays.
 struct AnimState {
-    std::uint16_t animId   = 0; // index into AnimationBank's flat table
+    std::uint16_t animId   = NO_ANIM; // index into AnimationBank's flat table
     std::uint16_t frameIdx = 0; // position within the def's frame list
     float         timer    = 0.0f; // seconds toward next frame
     bool          finished = false; // non-looping anim reached its end
