@@ -94,11 +94,6 @@ if(SC_ENABLE_DEBUG)
   target_link_libraries(${PROJECT_NAME} PRIVATE imgui rlimgui)
 endif()
 
-# Windows: link the libs raylib needs
-if(WIN32)
-  target_link_libraries(${PROJECT_NAME} PRIVATE winmm)
-endif()
-
 # Copy assets next to the binary
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_directory
