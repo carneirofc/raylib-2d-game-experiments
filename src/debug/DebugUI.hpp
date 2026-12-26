@@ -12,6 +12,7 @@ namespace sc {
 struct DebugState {
     bool  showHud         = false;
     bool  showSpriteEditor = false;
+    bool  showBrains      = false; // sight cones, states and the flow field, drawn in the world
     int   spawnRequest    = 0;     // crowd entities the HUD wants spawned this frame
     int   despawnRequest  = 0;
     int   enemyRequest    = 0;     // enemies to spawn near the player this frame

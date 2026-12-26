@@ -2,6 +2,8 @@
 #include "scene/Spawn.hpp"
 #include "scene/Combat.hpp"
 #include "scene/AssetManifest.hpp"
+#include "scene/Lights.hpp"
+#include "scene/Quests.hpp"
 #include "scene/Reactions.hpp"
 #include "scene/Triggers.hpp"
 #include "systems/Collision.hpp"
@@ -34,18 +36,54 @@ static bool restoreSnapshot(Scene& s) {
     return true;
 }
 
+void sceneNotify(Scene& s, const std::string& text) {
+    constexpr float       kSeconds = 3.0f;
+    constexpr std::size_t kVisible = 4;
+    for (Notice& notice : s.notices) {
+        if (notice.text != text) continue;
+        notice.timeLeft = kSeconds;
+        return;
+    }
+    if (s.notices.size() == kVisible) s.notices.erase(s.notices.begin());
+    s.notices.push_back({text, kSeconds});
+}
+
+static void ageNotices(Scene& s, float dt) {
+    for (Notice& notice : s.notices) notice.timeLeft -= dt;
+    std::erase_if(s.notices, [](const Notice& notice) { return notice.timeLeft <= 0.0f; });
+}
+
+static void refreshStats(Scene& s) {
+    s.stats = statsWithGear({s.player, s.combat.bulletDamage, s.roles[ROLE_PLAYER].lightRadius},
+                            s.run.adventure.bag, s.catalog);
+}
+
+bool sceneLoadContent(Scene& s, const char* manifestPath) {
+    const bool roles = manifestLoadRoles(s.bank, manifestPath, s.roles);
+    return catalogLoad(s.catalog, s.bank, "assets/data") && roles;
+}
+
 void sceneLoadAssets(Scene& s, const char* manifestPath) {
     manifestLoadSheets(s.bank, s.textures, manifestPath);
-    manifestLoadRoles(s.bank, manifestPath, s.roles);
+    sceneLoadContent(s, manifestPath);
+    postLoad(s.post);
     s.tilesTex    = texLoad(s.textures, "assets/sprites/tiles.png");
     s.backdropTex = texLoad(s.textures, "assets/sprites/backgrounds.png");
     if (IsAudioDeviceReady()) reactionsLoadSounds(s);
 }
 
-bool sceneStartLevel(Scene& s, const std::string& levelPath) {
+template <class Def, class Fn>
+static void spawnNamed(const std::vector<Def>& defs, const NamedSpawn& at, Fn&& spawn) {
+    const int id = catalogIndex(defs, at.id);
+    if (id >= 0) spawn(at.feet, static_cast<std::uint8_t>(id));
+    else         TraceLog(LOG_WARNING, "level: unknown id %s", at.id.c_str());
+}
+
+bool sceneStartLevel(Scene& s, const std::string& levelPath, const Adventure& adventure) {
     if (!levelLoad(s.level, s.spawn, levelPath.c_str())) return false;
     s.levelPath = levelPath;
     gridBuild(s.grid, s.level, s.spawn.cellSize);
+    flowInit(s.flow, s.level);
 
     if (worldCapacity(s.world) == 0) worldInit(s.world);
     worldClear(s.world);
@@ -56,13 +94,26 @@ bool sceneStartLevel(Scene& s, const std::string& levelPath) {
     s.motion       = {};
     s.run          = {};
     s.run.respawn  = s.spawn.player;
+    s.run.adventure = adventure;
+    s.entry        = adventure;
+    s.goalItem     = catalogItem(s.catalog, s.spawn.goalItem);
+    s.nearNpc      = NO_ID;
+    s.talk         = NO_NODE;
+    s.notices.clear();
+    s.commands.pending.clear();
+    refreshStats(s);
     s.rewindEnergy = 1.0f;
     s.rewinding    = false;
     s.shakeTrauma  = 0.0f;
 
     s.playerEntity = spawnPlayer(s, s.spawn.player);
     spawnCrowd(s, s.spawn.crowd);
-    for (const EnemySpawn& en : s.spawn.enemies) spawnEnemy(s, en.feet, en.behavior);
+    for (const EnemySpawn& en : s.spawn.enemies)
+        spawnEnemy(s, en.feet, en.behavior, catalogItem(s.catalog, en.drop));
+    for (const NamedSpawn& at : s.spawn.items)
+        spawnNamed(s.catalog.items, at, [&](Vector2 feet, std::uint8_t id) { spawnItem(s, feet, id); });
+    for (const NamedSpawn& at : s.spawn.npcs)
+        spawnNamed(s.catalog.npcs, at, [&](Vector2 feet, std::uint8_t id) { spawnNpc(s, feet, id); });
     for (const TriggerSpawn& t : s.spawn.triggers) {
         spawnTrigger(s, t.feet, t.kind);
         if (t.kind == TRIGGER_COIN) ++s.run.coinsTotal;
@@ -76,6 +127,16 @@ static void tickEffects(Scene& s, float dt) {
     juiceUpdate(s.world, s.juice, dt, s.clock);
     particlesUpdate(s.particles, dt);
     s.shakeTrauma = std::max(0.0f, s.shakeTrauma - s.juice.shakeDecay * dt);
+    ageNotices(s, dt);
+    questsUpdate(s);
+    reactionsUpdate(s);
+}
+
+void sceneMenuUpdate(Scene& s, float dt) {
+    commandsRun(s);
+    refreshStats(s);
+    ageNotices(s, dt);
+    questsUpdate(s);
     reactionsUpdate(s);
 }
 
@@ -109,7 +170,10 @@ static void removeFallen(Scene& s) {
         const EntityIndex e = s.world.dense[k];
         if (s.world.pos[e].y <= floor) continue;
         if (e == player) killPlayer(s, player);
-        else             worldQueueDestroy(s.world, e);
+        else {
+            releaseDrop(s, e, s.run.respawn);
+            worldQueueDestroy(s.world, e);
+        }
     }
 }
 
@@ -127,19 +191,21 @@ static void tickRun(Scene& s, float dt) {
 void sceneFixedUpdate(Scene& s, float dt) {
     // Schedule order is load-bearing:
     //   begin    -> remember positions, regroup actors / bullets / triggers
+    //   commands -> bag actions queued by the UI, then stats from worn gear
     //   ai       -> writes enemy Intent toward the player (patrol when far)
     //   intent   -> consume the per-frame input snapshot into player Intent
     //               (keyboard is sampled once per frame, not here; see systems/Input)
     //   control  -> turns every actor's Intent into velocity / facing / animation
-    //   weapon   -> Intent.fire (+ cooldown) spawns bullets
+    //   weapon   -> Intent.fire (+ cooldown) spawns bullets; support heals allies
     //   movement -> integrates velocity (gravity) into position
     //   collision-> corrects penetration, sets FLAG_GROUNDED, kills bullets on walls
-    //   triggers -> coins, hearts, spikes, springs, checkpoints, goal
+    //   triggers -> coins, hearts, items, spikes, springs, NPCs, checkpoints, goal
     //   combat   -> bullet-vs-actor hits, then player-vs-enemy contact
     //   lifetime -> ticks TTLs, queues expired bullets
     //   flush    -> the ONE safe point that actually destroys queued entities
     //   animator -> advances frames over the now-resolved state
     //   juice    -> springs squash/stretch back to rest and decays camera shake
+    //   quests   -> advance on this tick's events
     //   reactions-> turns this tick's events into sound, particles, shake, score
     inputStep(s.input, dt);
     s.rewinding = tryRewind(s, dt);
@@ -157,10 +223,17 @@ void sceneFixedUpdate(Scene& s, float dt) {
     captureSnapshot(s);
     worldBeginTick(s.world);
     const EntityIndex player = worldResolve(s.world, s.playerEntity);
-    aiUpdate(s.world, {player, s.ai, s.level, s.grid});
-    playerIntentUpdate(s.world, player, s.input, s.motion, s.player, s.events, dt);
+    if (inputBuffered(s.input, ACTION_QUICK_USE)) {
+        inputConsume(s.input, ACTION_QUICK_USE);
+        s.commands.pending.push_back(QuickUse{});
+    }
+    commandsRun(s);
+    refreshStats(s);
+    aiUpdate(s.world, {player, s.ai, s.level, s.grid, s.flow, s.run.alarm, s.events, dt});
+    playerIntentUpdate(s.world, player, s.input, s.motion, s.stats.motion, s.events, dt);
     controlUpdate(s.world, s.player, s.roles, s.juice);
     weaponUpdate(s, dt);
+    supportUpdate(s);
     movementUpdate(s.world, s.phys, dt);
     collisionUpdate(s.world, s.level, s.grid, s.juice, s.events);
     triggersUpdate(s);
@@ -189,6 +262,35 @@ void sceneCameraFollow(Scene& s, float alpha, int screenW, int screenH, float fr
     cameraFollow(s.cam, s.camera, focus, {s.level.worldW, s.level.worldH}, screenW, screenH, frameSeconds);
 }
 
+static void drawMoods(const Scene& s, float alpha) {
+    constexpr int kSize = 26;
+    const World&  w     = s.world;
+    for (std::size_t k = 0; k < w.aliveCount; ++k) {
+        const EntityIndex e = w.dense[k];
+        if (!(w.flags[e] & FLAG_ENEMY)) continue;
+        const char mood = aiMood(w.ai[e]);
+        if (mood == '\0') continue;
+        const float x = w.prevPos[e].x + (w.pos[e].x - w.prevPos[e].x) * alpha + w.size[e].x * 0.5f;
+        const float y = w.prevPos[e].y + (w.pos[e].y - w.prevPos[e].y) * alpha - kSize - 6.0f;
+        const char  text[2]{mood, '\0'};
+        const int   left = static_cast<int>(x) - MeasureText(text, kSize) / 2;
+        DrawText(text, left + 2, static_cast<int>(y) + 2, kSize, Color{0, 0, 0, 160});
+        DrawText(text, left, static_cast<int>(y), kSize, mood == '!' ? Color{255, 92, 80, 255} : Color{255, 224, 120, 255});
+    }
+}
+
+static void updateLook(Scene& s, const Camera2D& cam, float alpha) {
+    constexpr float   kDangerBelow = 0.35f;
+    const EntityIndex player = worldResolve(s.world, s.playerEntity);
+    const float       health = player == INVALID_INDEX
+        ? 1.0f : static_cast<float>(s.world.health[player]) / static_cast<float>(s.combat.playerMaxHealth);
+    s.look.ambient   = s.level.ambient;
+    s.look.rewinding = s.rewinding;
+    s.look.danger    = std::clamp((kDangerBelow - health) / kDangerBelow, 0.0f, 1.0f);
+    s.look.seconds   = static_cast<float>(std::fmod(GetTime(), 1000.0));
+    lightsCollect(s, cam, alpha, s.look.lights);
+}
+
 RenderStats sceneRender(Scene& s, float alpha) {
     // Apply camera shake to a local copy so it never accumulates into s.cam.
     // trauma^2 (perceptually nicer) drives two out-of-phase sines for a quick,
@@ -204,6 +306,7 @@ RenderStats sceneRender(Scene& s, float alpha) {
     const Rectangle view    = cameraView(cam, 64.0f);
     const bool      hasTiles = s.level.tiles.cols > 0;
 
+    const bool filtered = postBegin(s.post);
     BeginMode2D(cam);
     if (hasTiles) {
         backdropDraw(s.level.tiles.theme, texGet(s.textures, s.backdropTex), view,
@@ -215,11 +318,17 @@ RenderStats sceneRender(Scene& s, float alpha) {
     const RenderStats stats =
         renderEntities(s.world, s.bank, s.textures, view, renderAlpha(s, alpha), s.renderQueue);
     particlesDraw(s.particles);
+    drawMoods(s, renderAlpha(s, alpha));
     EndMode2D();
+    if (filtered) {
+        updateLook(s, cam, renderAlpha(s, alpha));
+        postEnd(s.post, s.look);
+    }
     return stats;
 }
 
 void sceneShutdown(Scene& s) {
+    postUnload(s.post);
     texUnloadAll(s.textures);
     sfxUnloadAll(s.sounds);
 }

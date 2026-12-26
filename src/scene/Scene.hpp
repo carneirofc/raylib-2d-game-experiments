@@ -5,10 +5,14 @@
 #include "scene/LevelLoad.hpp"
 #include "scene/Rewind.hpp"
 #include "scene/RunState.hpp"
+#include "scene/Commands.hpp"
 #include "gfx/TextureCache.hpp"
+#include "gfx/PostFx.hpp"
 #include "gfx/AnimationBank.hpp"
 #include "gfx/Particles.hpp"
 #include "audio/SoundCache.hpp"
+#include "rpg/Catalog.hpp"
+#include "rpg/Stats.hpp"
 #include "systems/Movement.hpp"   // Physics
 #include "systems/Input.hpp"
 #include "systems/Control.hpp"    // PlayerConfig, PlayerMotion, RoleTable
@@ -22,6 +26,7 @@
 #include <array>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace sc {
 
@@ -50,6 +55,11 @@ struct CombatConfig {
     float respawnInvulnerability = 1.5f;
 };
 
+struct Notice {
+    std::string text;
+    float       timeLeft = 0.0f;
+};
+
 // Owns all gameplay state and runs the fixed-step system schedule. Knows nothing
 // about windowing, ImGui, or the debug UI — those wrap the scene from outside.
 struct Scene {
@@ -64,6 +74,11 @@ struct Scene {
     Particles     particles;
     RenderQueue   renderQueue;
     EventQueue    events;
+    CommandQueue  commands;
+    Catalog       catalog;
+    FlowField     flow;
+    PostFx        post;
+    FrameLook     look;
 
     Physics       phys{};
     PlayerConfig  player{};
@@ -74,12 +89,18 @@ struct Scene {
     Weapon        weapon{};
     CombatConfig  combat{};
     AIConfig      ai{};
+    PlayerStats   stats{};                    // player + combat configs after worn gear
     JuiceConfig   juice{};
     LevelSpawn    spawn{};               // parsed bootstrap parameters
 
     Entity        playerEntity = INVALID_ENTITY;
     std::string   levelPath;
     RunState      run{};
+    Adventure     entry{};                    // adventure as it was when the level began
+    std::uint8_t  goalItem = NO_ID;
+    std::uint8_t  nearNpc  = NO_ID;
+    NodeId        talk     = NO_NODE;         // conversation the simulation asks the UI to open
+    std::vector<Notice> notices;
 
     RewindBuffer  history;
     float         rewindEnergy = 1.0f;
@@ -98,15 +119,24 @@ inline void sceneShake(Scene& s, float amount) {
     s.shakeTrauma = std::clamp(s.shakeTrauma + amount, 0.0f, 1.0f);
 }
 
-// Load sheets, textures, and sounds. Needs the window and audio device.
+void sceneNotify(Scene& s, const std::string& text);
+
+// Parse roles and story content. Needs no window; animations resolve only if the
+// sheets were loaded first.
+bool sceneLoadContent(Scene& s, const char* manifestPath);
+
+// Load sheets, textures, sounds, shaders and content. Needs the window and audio device.
 void sceneLoadAssets(Scene& s, const char* manifestPath);
 
 // Start a level from scratch. Touches no window, GPU, or audio state, so tests
 // and benchmarks run it headless. Returns false if the file can't be loaded.
-bool sceneStartLevel(Scene& s, const std::string& levelPath);
+bool sceneStartLevel(Scene& s, const std::string& levelPath, const Adventure& adventure = {});
 
 // One simulation tick: the documented system schedule (see Scene.cpp).
 void sceneFixedUpdate(Scene& s, float dt);
+
+// Runs what must respond while a bag or dialogue screen freezes the simulation.
+void sceneMenuUpdate(Scene& s, float dt);
 
 void sceneCameraFollow(Scene& s, float alpha, int screenW, int screenH, float frameSeconds);
 

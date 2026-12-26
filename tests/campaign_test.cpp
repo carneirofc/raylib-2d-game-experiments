@@ -1,19 +1,20 @@
 #include "check.hpp"
 #include "LevelSolver.hpp"
-#include "scene/AssetManifest.hpp"
 #include "scene/Campaign.hpp"
 
 using namespace sc;
 
-static void prepare(Scene& s, const char* path) {
-    CHECK(manifestLoadRoles(s.bank, "assets/sprites/manifest.json", s.roles));
-    CHECK(sceneStartLevel(s, path));
+static bool prepare(Scene& s, const char* path) {
+    CHECK(sceneLoadContent(s, "assets/sprites/manifest.json"));
+    const bool started = sceneStartLevel(s, path);
+    CHECK(started);
+    return started;
 }
 
 static void everyCampaignLevelCanBeFinished() {
     for (const char* path : kCampaignLevels) {
         Scene s;
-        prepare(s, path);
+        if (!prepare(s, path)) continue;
         const SolverResult result = solveLevel(s);
         std::printf("  %s: %s, %zu states, reached x=%.0f of %.0f, route %.1fs\n", path,
                     result.solved ? "solved" : "NOT SOLVED", result.explored, result.furthest,
@@ -24,7 +25,7 @@ static void everyCampaignLevelCanBeFinished() {
 
 static void solverRouteReplaysToTheGoal() {
     Scene s;
-    prepare(s, kCampaignLevels[0]);
+    if (!prepare(s, kCampaignLevels[0])) return;
     const SolverResult result = solveLevel(s);
     CHECK(sceneStartLevel(s, kCampaignLevels[0]));
     for (const Move& move : result.route) {

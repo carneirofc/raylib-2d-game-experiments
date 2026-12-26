@@ -21,6 +21,7 @@ constexpr Color kGold{255, 214, 79, 255};
 constexpr Color kEmber{255, 122, 66, 255};
 constexpr Color kSky{120, 214, 255, 255};
 constexpr Color kRose{255, 92, 108, 255};
+constexpr Color kMint{130, 255, 180, 255};
 
 constexpr std::array<Reaction, EVENT_COUNT> kReactions{{
     {"assets/sounds/jump.wav", {260, 520, 0.12f, 0.0f, 0.16f}, {6, 20, 70, 10, 120, 0.30f, 5, kDust}},
@@ -38,6 +39,14 @@ constexpr std::array<Reaction, EVENT_COUNT> kReactions{{
     {"assets/sounds/spring.wav", {180, 900, 0.20f, 0.0f, 0.18f}, {10, 40, 120, 60, 200, 0.35f, 5, kDust}},
     {"assets/sounds/checkpoint.wav", {440, 880, 0.30f, 0.0f, 0.16f}, {24, 60, 180, 80, 160, 0.70f, 5, kGold}, 0.0f, 50, 1.0f},
     {"assets/sounds/goal.wav", {520, 1560, 0.60f, 0.0f, 0.18f}, {80, 100, 380, 120, 300, 1.20f, 7, kGold}, 0.0f, 500},
+    {"assets/sounds/item.wav", {620, 1240, 0.16f, 0.0f, 0.16f}, {12, 30, 120, 40, 0, 0.45f, 5, kSky}, 0.0f, 25},
+    {"assets/sounds/shard.wav", {440, 1760, 0.55f, 0.0f, 0.18f}, {60, 80, 320, 60, 60, 1.10f, 6, kSky}, 0.0f, 250, 1.0f},
+    {"assets/sounds/use.wav", {700, 980, 0.14f, 0.0f, 0.14f}, {14, 40, 120, 60, 0, 0.45f, 5, kMint}},
+    {"assets/sounds/denied.wav", {190, 120, 0.14f, 0.1f, 0.16f}, {}},
+    {"assets/sounds/quest.wav", {392, 784, 0.35f, 0.0f, 0.15f}, {20, 40, 160, 60, 0, 0.70f, 5, kGold}},
+    {"assets/sounds/quest_done.wav", {523, 1568, 0.50f, 0.0f, 0.17f}, {50, 80, 280, 100, 200, 1.00f, 6, kGold}, 0.0f, 300},
+    {"assets/sounds/alert.wav", {740, 1100, 0.10f, 0.1f, 0.18f}, {}},
+    {"assets/sounds/mend.wav", {500, 760, 0.18f, 0.0f, 0.10f}, {8, 20, 70, 50, 0, 0.50f, 4, kMint}},
 }};
 
 bool startsCombo(EventType type) {

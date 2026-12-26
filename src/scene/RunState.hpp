@@ -1,4 +1,6 @@
 #pragma once
+#include "rpg/Adventure.hpp"
+#include "world/Alarm.hpp"
 #include <raylib.h>
 #include <cstdint>
 
@@ -17,6 +19,8 @@ struct RunState {
     float    comboLeft  = 0.0f;
     float    elapsed    = 0.0f;
     Vector2  respawn    = {0.0f, 0.0f};
+    Alarm    alarm{};
+    Adventure adventure{};
 };
 
 } // namespace sc

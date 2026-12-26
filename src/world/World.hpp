@@ -20,12 +20,14 @@ struct World {
     std::vector<Vector2>       size;     // full w/h of the AABB
     std::vector<std::uint8_t>  role;     // Role: selects the shared RoleDef (animations, body size)
     std::vector<std::uint8_t>  trigger;  // TriggerKind (FLAG_TRIGGER entities only)
+    std::vector<std::uint8_t>  payload;  // catalog id: item to give or drop, NPC to talk to
     std::vector<AnimState>     anim;
     std::vector<SpriteFx>      fx;       // procedural squash/stretch (see Juice)
     std::vector<Intent>        intent;   // controller intent (input/AI/network)
     std::vector<AIState>       ai;       // enemy brain selection + memory (enemies only)
     std::vector<std::uint32_t> tint;     // packed 0xRRGGBBAA
     std::vector<std::int16_t>  health;   // hit points (actors); ignored otherwise
+    std::vector<std::int16_t>  maxHealth;
     std::vector<float>         lifetime; // seconds left; <0 = persistent (bullets tick down)
     std::vector<float>         cooldown; // seconds until the weapon can fire again
     std::vector<std::uint8_t>  team;     // Team id, for friendly-fire filtering
@@ -49,6 +51,7 @@ struct World {
     std::vector<EntityIndex> actors;
     std::vector<EntityIndex> bullets;
     std::vector<EntityIndex> triggers;
+    std::vector<EntityIndex> wounded;
 };
 
 void   worldInit(World& w, std::size_t reserve = 4096);

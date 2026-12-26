@@ -12,11 +12,15 @@ struct RoleDef {
     int     run  = -1;
     int     jump = -1;
     Vector2 size = {32.0f, 32.0f};
+    int     health      = 0;
+    float   lightRadius = 0.0f;
+    Vector3 lightColor  = {1.0f, 1.0f, 1.0f};
 };
 using RoleTable = std::array<RoleDef, ROLE_COUNT>;
 
 struct PlayerConfig {
-    float moveSpeed    = 220.0f; // px/s horizontal
+    float moveSpeed    = 220.0f; // px/s horizontal, shared by every actor
+    float runScale     = 1.0f;   // the player's own multiple of moveSpeed
     float jumpSpeed    = 520.0f; // px/s initial upward
     int   airJumps     = 1;
     float coyoteTime   = 0.09f;

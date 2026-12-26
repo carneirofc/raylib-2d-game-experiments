@@ -19,6 +19,7 @@ void damageEnemy(Scene& s, EntityIndex e, int damage) {
     ++s.run.kills;
     eventEmit(s.events, EVENT_ENEMY_DIED, worldCenter(w, e));
     worldQueueDestroy(w, e);
+    releaseDrop(s, e, {w.pos[e].x + w.size[e].x * 0.5f, w.pos[e].y + w.size[e].y});
 }
 
 float sortActorsByX(const World& w, std::vector<EntityIndex>& actors) {
@@ -48,7 +49,7 @@ EntityIndex firstHit(const Scene& s, EntityIndex bullet, float widest) {
 
 void stomp(Scene& s, EntityIndex player, EntityIndex enemy) {
     s.world.vel[player].y = -s.combat.stompBounce;
-    s.motion.airJumps     = s.player.airJumps;
+    s.motion.airJumps     = s.stats.motion.airJumps;
     s.motion.jumpRising   = false;
     juiceKick(s.world.fx[player], s.juice.jumpStretch, /*stretchTall=*/true);
     eventEmit(s.events, EVENT_STOMP, worldCenter(s.world, enemy));
@@ -70,6 +71,29 @@ void weaponUpdate(Scene& s, float dt) {
     }
 }
 
+void supportUpdate(Scene& s) {
+    constexpr int   kMendAmount   = 8;
+    constexpr float kMendCooldown = 0.7f;
+    World& w = s.world;
+    for (const EntityIndex e : w.actors) {
+        if (!w.intent[e].mend || w.cooldown[e] > 0.0f) continue;
+        const EntityIndex patient = mostHurtAlly(w, e, s.ai.mendReach);
+        if (patient == INVALID_INDEX) continue;
+        w.health[patient] = static_cast<std::int16_t>(
+            std::min<int>(w.maxHealth[patient], w.health[patient] + kMendAmount));
+        w.cooldown[e] = kMendCooldown;
+        juiceKick(w.fx[e], s.juice.firePunch, /*stretchTall=*/true);
+        eventEmit(s.events, EVENT_MEND, worldCenter(w, patient));
+    }
+}
+
+void releaseDrop(Scene& s, EntityIndex e, Vector2 feet) {
+    const std::uint8_t drop = s.world.payload[e];
+    if (drop == NO_PAYLOAD) return;
+    s.world.payload[e] = NO_PAYLOAD;
+    spawnItem(s, feet, drop);
+}
+
 void combatUpdate(Scene& s) {
     World& w = s.world;
     if (w.bullets.empty()) return;
@@ -80,7 +104,7 @@ void combatUpdate(Scene& s) {
         eventEmit(s.events, EVENT_BULLET_HIT, worldCenter(w, bullet));
         worldQueueDestroy(w, bullet);
         if (isPlayer(w, target)) hurtPlayer(s, target, s.combat.bulletDamage);
-        else                     damageEnemy(s, target, s.combat.bulletDamage);
+        else                     damageEnemy(s, target, s.stats.bulletDamage);
     }
 }
 

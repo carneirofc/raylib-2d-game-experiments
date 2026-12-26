@@ -3,6 +3,7 @@
 #include "world/Components.hpp"
 #include <raylib.h>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace sc {
@@ -11,11 +12,17 @@ namespace sc {
 struct EnemySpawn {
     Vector2      feet{};
     std::uint8_t behavior = 0; // AIBehavior; resolved from the "type" string
+    std::string  drop{};       // item id released on death
 };
 
 struct TriggerSpawn {
     Vector2     feet{};
     TriggerKind kind = TRIGGER_COIN;
+};
+
+struct NamedSpawn {
+    Vector2     feet{};
+    std::string id;
 };
 
 // Parsed bootstrap parameters that live alongside the geometry in a level file.
@@ -24,6 +31,9 @@ struct LevelSpawn {
     int                       crowd    = 0;
     std::vector<EnemySpawn>   enemies;
     std::vector<TriggerSpawn> triggers;
+    std::vector<NamedSpawn>   items;
+    std::vector<NamedSpawn>   npcs;
+    std::string               goalItem;
     float                     cellSize = 128.0f;
 };
 

@@ -31,7 +31,8 @@ bool grantJump(PlayerMotion& m, bool& fromAir) {
 void startDash(PlayerMotion& m, const PlayerConfig& cfg, float moveX, bool facingLeft) {
     m.dashLeft     = cfg.dashTime;
     m.dashCooldown = cfg.dashCooldown;
-    m.dashDir      = moveX != 0.0f ? moveX : (facingLeft ? -1.0f : 1.0f);
+    const bool left = moveX != 0.0f ? moveX < 0.0f : facingLeft;
+    m.dashDir       = left ? -1.0f : 1.0f;
 }
 
 void cutJumpOnRelease(PlayerMotion& m, float& velY, bool held, const PlayerConfig& cfg) {
@@ -53,7 +54,7 @@ void playerIntentUpdate(World& w, EntityIndex player, InputState& in, PlayerMoti
     cutJumpOnRelease(motion, w.vel[player].y, inputHeld(in, ACTION_JUMP), cfg);
 
     Intent intent;
-    intent.moveX = inputAxis(in, ACTION_LEFT, ACTION_RIGHT);
+    intent.moveX = inputAxis(in, ACTION_LEFT, ACTION_RIGHT) * cfg.runScale;
     intent.fire  = inputHeld(in, ACTION_FIRE);
 
     if (inputBuffered(in, ACTION_DASH) && motion.dashCooldown <= 0.0f) {

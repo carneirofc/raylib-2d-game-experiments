@@ -2,6 +2,7 @@
 #include "scene/Rewind.hpp"
 #include "scene/Scene.hpp"
 #include <array>
+#include <cmath>
 #include <cstdint>
 #include <queue>
 #include <unordered_set>
@@ -41,15 +42,44 @@ struct SolverResult {
     std::vector<Move> route;
 };
 
+inline bool solverHoldsKey(const Scene& s) {
+    return s.goalItem == NO_ID || bagCount(s.run.adventure.bag, s.goalItem) > 0;
+}
+
+inline EntityIndex solverKeyCarrier(const Scene& s) {
+    if (solverHoldsKey(s)) return INVALID_INDEX;
+    const World& w = s.world;
+    for (std::size_t k = 0; k < w.aliveCount; ++k) {
+        const EntityIndex e       = w.dense[k];
+        const bool        carries = (w.flags[e] & FLAG_ENEMY) ||
+                                    ((w.flags[e] & FLAG_TRIGGER) && w.trigger[e] == TRIGGER_ITEM);
+        if (carries && w.payload[e] == s.goalItem) return e;
+    }
+    return INVALID_INDEX;
+}
+
+inline float solverProgress(const Scene& s, EntityIndex player) {
+    constexpr float kKeyWorth    = 100000.0f;
+    constexpr float kDamageWorth = 12.0f;
+    const Vector2     at      = s.world.pos[player];
+    const float       vigour  = 0.25f * s.world.health[player];
+    const EntityIndex carrier = solverKeyCarrier(s);
+    if (carrier == INVALID_INDEX) return kKeyWorth + at.x + vigour;
+    return vigour - std::fabs(s.world.pos[carrier].x - at.x) - kDamageWorth * s.world.health[carrier];
+}
+
 inline std::uint64_t solverKey(const Scene& s, EntityIndex player) {
     const auto bucket = [](float v, float size) {
         return static_cast<std::uint64_t>(static_cast<std::int64_t>(v / size) & 0xFFFF);
     };
-    const Vector2 p = s.world.pos[player];
+    const Vector2     p       = s.world.pos[player];
+    const EntityIndex carrier = solverKeyCarrier(s);
+    const int         stamina = carrier == INVALID_INDEX ? 0 : 1 + s.world.health[carrier] / 10;
     return bucket(p.x, 14.0f) | bucket(p.y + 2000.0f, 14.0f) << 16 |
            bucket(s.world.vel[player].y + 2000.0f, 180.0f) << 32 |
            static_cast<std::uint64_t>(s.motion.airJumps) << 48 |
-           static_cast<std::uint64_t>(s.motion.dashCooldown <= 0.0f) << 52;
+           static_cast<std::uint64_t>(s.motion.dashCooldown <= 0.0f) << 52 |
+           static_cast<std::uint64_t>(stamina) << 53;
 }
 
 inline Snapshot solverSave(const Scene& s) { return {s.world, s.motion, s.run, s.clock}; }
@@ -102,7 +132,7 @@ inline SolverResult solveLevel(Scene& s, std::size_t nodeLimit = kSolverNodeLimi
                 result.route  = solverRoute(nodes, added);
                 return result;
             }
-            frontier.push({x + 0.25f * s.world.health[player], added});
+            frontier.push({solverProgress(s, player), added});
         }
         nodes[current].state = {};
     }

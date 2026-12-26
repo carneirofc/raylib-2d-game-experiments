@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 
 namespace sc {
@@ -35,6 +36,7 @@ struct Intent {
     float moveY = 0.0f;   // -1..+1 desired vertical direction (flyers / FLAG_NOGRAVITY only)
     bool  jump  = false;  // jump requested this step (edge-triggered upstream)
     bool  fire  = false;  // wants to fire this step (gated by cooldown in weapon)
+    bool  mend  = false;  // wants to heal its most hurt ally (gated by the same cooldown)
 };
 
 // Selectable enemy brains. The value indexes a function table in AI.cpp, so
@@ -45,8 +47,20 @@ enum AIBehavior : std::uint8_t {
     AI_SENTRY,     // stationary turret: face the player, fire when in range.
     AI_FLYER,      // ignores gravity, homes toward the player in 2D, shoots.
     AI_COWARD,     // flees when the player gets close.
+    AI_GUARD,      // state machine: patrol, spot, chase, search.
+    AI_SEEKER,     // flies around walls along a shared flow field.
+    AI_MENDER,     // utility scores: heal allies, keep away from the player.
+    AI_WARDEN,     // boss driven by a behaviour tree.
     AI_COUNT,      // keep last: size of the behaviour table.
 };
+
+inline constexpr std::array<const char*, AI_COUNT> kBehaviorNames{
+    "patrol", "chaser", "sentry", "flyer", "coward", "guard", "seeker", "mender", "warden",
+};
+
+inline constexpr bool behaviorFlies(std::uint8_t behavior) {
+    return behavior == AI_FLYER || behavior == AI_SEEKER;
+}
 
 enum TriggerKind : std::uint8_t {
     TRIGGER_COIN = 0,
@@ -55,6 +69,8 @@ enum TriggerKind : std::uint8_t {
     TRIGGER_SPRING,
     TRIGGER_CHECKPOINT,
     TRIGGER_GOAL,
+    TRIGGER_ITEM,
+    TRIGGER_NPC,
     TRIGGER_COUNT,
 };
 
@@ -79,9 +95,14 @@ inline constexpr Role roleOfTrigger(std::uint8_t kind) {
 // scratch (cooldowns, state dwell) for behaviours that need it.
 struct AIState {
     std::uint8_t behavior = AI_PATROL;
+    std::uint8_t state    = 0;    // current state of brains that have several
     float        timer    = 0.0f;
     float        home     = 0.0f; // world x the entity was spawned at
+    float        seenX    = 0.0f; // where the player was last noticed
+    float        seenY    = 0.0f;
 };
+
+inline constexpr std::uint8_t NO_PAYLOAD = 0xFF;
 
 inline constexpr std::uint16_t NO_ANIM = 0xFFFF;
 

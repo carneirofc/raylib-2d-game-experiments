@@ -3,6 +3,7 @@
 #include <nlohmann/json.hpp>
 #include <raylib.h>
 #include <algorithm>
+#include <array>
 #include <fstream>
 #include <string>
 #include <utility>
@@ -33,17 +34,21 @@ void parseSpawns(const json& j, LevelSpawn& sp) {
     sp.crowd = s.value("crowd", 0);
     if (!s.contains("enemies")) return;
     for (const auto& en : s.at("enemies"))
-        sp.enemies.push_back({feetFromCorner(en), aiBehaviorFromName(en.value("type", std::string{}))});
+        sp.enemies.push_back({feetFromCorner(en), aiBehaviorFromName(en.value("type", std::string{})), {}});
 }
 
 void placeSymbol(char symbol, Vector2 feet, LevelSpawn& sp) {
     switch (symbol) {
         case 'P': sp.player = feet; break;
-        case 'p': sp.enemies.push_back({feet, AI_PATROL}); break;
-        case 'c': sp.enemies.push_back({feet, AI_CHASER}); break;
-        case 's': sp.enemies.push_back({feet, AI_SENTRY}); break;
-        case 'f': sp.enemies.push_back({feet, AI_FLYER}); break;
-        case 'r': sp.enemies.push_back({feet, AI_COWARD}); break;
+        case 'p': sp.enemies.push_back({feet, AI_PATROL, {}}); break;
+        case 'c': sp.enemies.push_back({feet, AI_CHASER, {}}); break;
+        case 's': sp.enemies.push_back({feet, AI_SENTRY, {}}); break;
+        case 'f': sp.enemies.push_back({feet, AI_FLYER, {}}); break;
+        case 'r': sp.enemies.push_back({feet, AI_COWARD, {}}); break;
+        case 'g': sp.enemies.push_back({feet, AI_GUARD, {}}); break;
+        case 'k': sp.enemies.push_back({feet, AI_SEEKER, {}}); break;
+        case 'n': sp.enemies.push_back({feet, AI_MENDER, {}}); break;
+        case 'W': sp.enemies.push_back({feet, AI_WARDEN, {}}); break;
         case 'o': sp.triggers.push_back({feet, TRIGGER_COIN}); break;
         case '+': sp.triggers.push_back({feet, TRIGGER_HEART}); break;
         case '^': sp.triggers.push_back({feet, TRIGGER_SPIKES}); break;
@@ -52,6 +57,23 @@ void placeSymbol(char symbol, Vector2 feet, LevelSpawn& sp) {
         case 'G': sp.triggers.push_back({feet, TRIGGER_GOAL}); break;
         default: break;
     }
+}
+
+void placeNamed(const json& entry, Vector2 feet, LevelSpawn& sp) {
+    if (entry.contains("item")) sp.items.push_back({feet, entry.at("item").get<std::string>()});
+    if (entry.contains("npc")) sp.npcs.push_back({feet, entry.at("npc").get<std::string>()});
+    if (entry.contains("enemy"))
+        sp.enemies.push_back({feet, aiBehaviorFromName(entry.at("enemy").get<std::string>()),
+                              entry.value("drop", std::string{})});
+}
+
+void parseStory(const json& j, Level& lv, LevelSpawn& sp) {
+    lv.intro    = j.value("intro", std::string{});
+    lv.outro    = j.value("outro", std::string{});
+    sp.goalItem = j.value("goalItem", std::string{});
+    if (!j.contains("ambient")) return;
+    const auto light = j.at("ambient").get<std::array<float, 3>>();
+    lv.ambient = {light[0], light[1], light[2]};
 }
 
 void addSideWalls(Level& lv, float thickness) {
@@ -75,9 +97,14 @@ void parseTiles(const json& j, Level& lv, LevelSpawn& sp) {
     for (const Rectangle& solid : tilemapSolids(rows, size)) levelAddSolid(lv, solid);
     addSideWalls(lv, size);
 
+    const json legend = t.value("legend", json::object());
     for (std::size_t r = 0; r < rows.size(); ++r)
-        for (std::size_t c = 0; c < cols; ++c)
-            placeSymbol(rows[r][c], {(c + 0.5f) * size, (r + 1.0f) * size}, sp);
+        for (std::size_t c = 0; c < cols; ++c) {
+            const Vector2 feet{(c + 0.5f) * size, (r + 1.0f) * size};
+            const auto    named = legend.find(std::string(1, rows[r][c]));
+            if (named != legend.end()) placeNamed(*named, feet, sp);
+            else                       placeSymbol(rows[r][c], feet, sp);
+        }
 }
 
 } // namespace
@@ -101,6 +128,7 @@ bool levelLoad(Level& out, LevelSpawn& spawn, const char* path) {
         parseSolids(j, lv);
         parseSpawns(j, sp);
         parseTiles(j, lv, sp);
+        parseStory(j, lv, sp);
     } catch (const json::exception& e) {
         TraceLog(LOG_WARNING, "levelLoad: bad data in %s: %s", path, e.what());
         return false;

@@ -1,6 +1,9 @@
 #pragma once
 #include "scene/Level.hpp"
 #include "scene/SpatialGrid.hpp"
+#include "systems/FlowField.hpp"
+#include "world/Alarm.hpp"
+#include "world/Events.hpp"
 #include "world/World.hpp"
 #include <string>
 
@@ -18,6 +21,16 @@ struct AIConfig {
     float chasePace  = 0.62f;
     float flyPace    = 0.40f;
     float fleePace   = 0.80f;
+    float sightRange   = 460.0f; // guards and the warden notice the player this far away
+    float sightCosine  = 0.80f;  // half-width of the view cone (cosine)
+    float hearingRange = 70.0f;  // guards notice the player behind them this close
+    float alarmRange   = 620.0f; // guards this close to a raised alarm come looking
+    float alarmTime    = 0.5f;
+    float seekRange    = 640.0f;
+    float seekPace     = 0.50f;
+    float fearRange    = 240.0f;
+    float mendSearch   = 420.0f;
+    float mendReach    = 110.0f;
 };
 
 struct AIContext {
@@ -25,6 +38,10 @@ struct AIContext {
     const AIConfig&    cfg;
     const Level&       level;
     const SpatialGrid& grid;
+    FlowField&         flow;
+    Alarm&             alarm;
+    EventQueue&        events;
+    float              dt;
 };
 
 // Signature every behaviour implements: read the world + the (already validated)
@@ -37,8 +54,12 @@ using AIBehaviorFn = void (*)(World& w, EntityIndex self, const AIContext& ctx);
 // slot (INVALID_INDEX -> behaviours fall back to passive/patrol).
 void aiUpdate(World& w, const AIContext& ctx);
 
-// Map a level-file "type" string ("patrol","chaser","sentry","flyer","coward")
-// to an AIBehavior. Unknown / empty -> AI_CHASER.
+// Map a level-file "type" string (see kBehaviorNames) to an AIBehavior.
+// Unknown / empty -> AI_CHASER.
 std::uint8_t aiBehaviorFromName(const std::string& name);
+
+char aiMood(const AIState& ai);
+
+EntityIndex mostHurtAlly(const World& w, EntityIndex self, float reach);
 
 } // namespace sc

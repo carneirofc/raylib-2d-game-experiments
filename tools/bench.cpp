@@ -78,7 +78,7 @@ void measure(const Load& load) {
     const EntityIndex player = worldResolve(w, s.playerEntity);
     const std::array<std::pair<const char*, std::function<void()>>, 10> systems{{
         {"begin", [&] { worldBeginTick(w); }},
-        {"ai", [&] { aiUpdate(w, {player, s.ai, s.level, s.grid}); }},
+        {"ai", [&] { aiUpdate(w, {player, s.ai, s.level, s.grid, s.flow, s.run.alarm, s.events, kTick}); }},
         {"control", [&] {
              playerIntentUpdate(w, player, s.input, s.motion, s.player, s.events, kTick);
              controlUpdate(w, s.player, s.roles, s.juice);

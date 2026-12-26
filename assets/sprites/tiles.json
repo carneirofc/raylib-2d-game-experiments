@@ -52,6 +52,62 @@
       ],
       "fps": 4,
       "loop": true
+    },
+    "item_glowcap": {
+      "frames": [
+        128
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "item_time_crumb": {
+      "frames": [
+        8
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "item_amber": {
+      "frames": [
+        7
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "item_feather": {
+      "frames": [
+        156
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "item_slippers": {
+      "frames": [
+        164
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "item_ember": {
+      "frames": [
+        110
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "item_lantern": {
+      "frames": [
+        11
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "item_shard": {
+      "frames": [
+        67
+      ],
+      "fps": 1,
+      "loop": true
     }
   }
 }

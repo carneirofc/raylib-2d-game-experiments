@@ -9,3 +9,5 @@ build-linu/
 smoke.err.txt
 smoke.out.txt
 imgui.ini
+savegame.json
+savegame.json.tmp

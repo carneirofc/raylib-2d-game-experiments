@@ -1,5 +1,6 @@
 #pragma once
 #include <raylib.h>
+#include <array>
 #include <cstdint>
 #include <vector>
 
@@ -21,7 +22,22 @@ enum EventType : std::uint8_t {
     EVENT_SPRING,
     EVENT_CHECKPOINT,
     EVENT_GOAL,
+    EVENT_ITEM,
+    EVENT_SHARD,
+    EVENT_ITEM_USED,
+    EVENT_DENIED,
+    EVENT_QUEST_STARTED,
+    EVENT_QUEST_DONE,
+    EVENT_ALERT,
+    EVENT_MEND,
     EVENT_COUNT,
+};
+
+inline constexpr std::array<const char*, EVENT_COUNT> kEventNames{
+    "jump",  "air_jump", "land",   "dash",       "shoot",         "bullet_hit",
+    "player_hurt", "player_died", "enemy_died",  "stomp",         "coin",
+    "heart", "spring",   "checkpoint", "goal",   "item",          "shard",
+    "item_used", "denied", "quest_started", "quest_done", "alert", "mend",
 };
 
 struct GameEvent {

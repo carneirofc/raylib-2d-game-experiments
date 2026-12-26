@@ -11,6 +11,8 @@ InputBindings defaultBindings() {
     b.keys[ACTION_FIRE][0]  = KEY_J;     b.keys[ACTION_FIRE][1]  = KEY_LEFT_CONTROL;
     b.keys[ACTION_DASH][0]  = KEY_LEFT_SHIFT; b.keys[ACTION_DASH][1] = KEY_K;
     b.keys[ACTION_REWIND][0] = KEY_R;
+    b.keys[ACTION_INTERACT][0]  = KEY_E;
+    b.keys[ACTION_QUICK_USE][0] = KEY_Q;
     return b;
 }
 

@@ -11,12 +11,14 @@ static void forEachComponent(World& w, Fn&& fn) {
     fn(w.size, Vector2{16.0f, 16.0f});
     fn(w.role, std::uint8_t{ROLE_CROWD});
     fn(w.trigger, std::uint8_t{TRIGGER_COIN});
+    fn(w.payload, std::uint8_t{NO_PAYLOAD});
     fn(w.anim, AnimState{});
     fn(w.fx, SpriteFx{});
     fn(w.intent, Intent{});
     fn(w.ai, AIState{});
     fn(w.tint, std::uint32_t{0xFFFFFFFFu});
     fn(w.health, std::int16_t{0});
+    fn(w.maxHealth, std::int16_t{0});
     fn(w.lifetime, -1.0f);
     fn(w.cooldown, 0.0f);
     fn(w.team, std::uint8_t{TEAM_NEUTRAL});
@@ -81,6 +83,7 @@ void worldClear(World& w) {
     w.actors.clear();
     w.bullets.clear();
     w.triggers.clear();
+    w.wounded.clear();
 }
 
 void worldBeginTick(World& w) {
@@ -88,10 +91,12 @@ void worldBeginTick(World& w) {
     w.actors.clear();
     w.bullets.clear();
     w.triggers.clear();
+    w.wounded.clear();
     for (std::size_t k = 0; k < w.aliveCount; ++k) {
         const EntityIndex   e = w.dense[k];
         const std::uint32_t f = w.flags[e];
         if (!(f & (FLAG_ACTOR | FLAG_BULLET | FLAG_TRIGGER))) continue;
+        if ((f & FLAG_ACTOR) && w.health[e] > 0 && w.health[e] < w.maxHealth[e]) w.wounded.push_back(e);
         if (f & FLAG_ACTOR)       w.actors.push_back(e);
         else if (f & FLAG_BULLET) w.bullets.push_back(e);
         else                      w.triggers.push_back(e);

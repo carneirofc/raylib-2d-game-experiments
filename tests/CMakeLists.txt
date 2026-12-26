@@ -1,4 +1,4 @@
-foreach(suite audio world collision control combat rewind level campaign)
+foreach(suite audio world collision control combat rewind level inventory story brains campaign)
   add_executable(test_${suite} ${suite}_test.cpp)
   target_link_libraries(test_${suite} PRIVATE game)
   target_include_directories(test_${suite} PRIVATE ${CMAKE_SOURCE_DIR}/tools)

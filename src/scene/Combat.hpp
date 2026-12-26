@@ -17,6 +17,10 @@ void combatUpdate(Scene& s);
 // contact hurts.
 void contactUpdate(Scene& s);
 
+void supportUpdate(Scene& s);
+
+void releaseDrop(Scene& s, EntityIndex e, Vector2 feet);
+
 void hurtPlayer(Scene& s, EntityIndex player, int damage);
 void killPlayer(Scene& s, EntityIndex player);
 

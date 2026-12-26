@@ -7,7 +7,7 @@
 
 namespace sc {
 
-enum Theme : std::uint8_t { THEME_GRASS = 0, THEME_SAND, THEME_SNOW, THEME_COUNT };
+enum Theme : std::uint8_t { THEME_GRASS = 0, THEME_SAND, THEME_SNOW, THEME_CAVE, THEME_COUNT };
 
 Theme themeFromName(const std::string& name);
 

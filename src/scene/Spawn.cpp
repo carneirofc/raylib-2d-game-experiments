@@ -18,6 +18,7 @@ Entity spawnPlayer(Scene& s, Vector2 feet) {
     s.world.flags[e] |= FLAG_PLAYER;
     s.world.team[e]   = TEAM_PLAYER;
     s.world.health[e] = static_cast<std::int16_t>(s.combat.playerMaxHealth);
+    s.world.maxHealth[e] = s.world.health[e];
     return worldHandle(s.world, e);
 }
 
@@ -28,12 +29,29 @@ Entity spawnTrigger(Scene& s, Vector2 feet, TriggerKind kind) {
     return worldHandle(s.world, e);
 }
 
-Entity spawnEnemy(Scene& s, Vector2 feet, std::uint8_t behavior) {
+Entity spawnItem(Scene& s, Vector2 feet, std::uint8_t item) {
+    const Entity e = spawnTrigger(s, feet, TRIGGER_ITEM);
+    s.world.payload[e.index] = item;
+    playAnim(s.world, e.index, s.catalog.items[item].anim);
+    return e;
+}
+
+Entity spawnNpc(Scene& s, Vector2 feet, std::uint8_t npc) {
+    const Entity e = spawnTrigger(s, feet, TRIGGER_NPC);
+    s.world.payload[e.index] = npc;
+    playAnim(s.world, e.index, s.catalog.npcs[npc].anim);
+    return e;
+}
+
+Entity spawnEnemy(Scene& s, Vector2 feet, std::uint8_t behavior, std::uint8_t drop) {
     const EntityIndex e = spawnBody(s, roleOfEnemy(behavior), feet);
     s.world.flags[e] |= FLAG_ENEMY | FLAG_FLIP_X;
-    if (behavior == AI_FLYER) s.world.flags[e] |= FLAG_NOGRAVITY;
+    if (behaviorFlies(behavior)) s.world.flags[e] |= FLAG_NOGRAVITY;
+    s.world.payload[e] = drop;
     s.world.team[e]        = TEAM_ENEMY;
-    s.world.health[e]      = static_cast<std::int16_t>(s.combat.enemyHealth);
+    const int health       = s.roles[roleOfEnemy(behavior)].health;
+    s.world.health[e]      = static_cast<std::int16_t>(health > 0 ? health : s.combat.enemyHealth);
+    s.world.maxHealth[e]   = s.world.health[e];
     s.world.ai[e].behavior = behavior;
     s.world.ai[e].home     = feet.x;
     return worldHandle(s.world, e);

@@ -52,8 +52,9 @@ static std::string pngFromJson(const std::string& jsonPath) {
 
 static constexpr std::array<const char*, ROLE_COUNT> kRoleNames{
     "player", "crowd",  "bullet",
-    "patrol", "chaser", "sentry", "flyer",  "coward",
+    "patrol", "chaser", "sentry", "flyer",  "coward", "guard", "seeker", "mender", "warden",
     "coin",   "heart",  "spikes", "spring", "checkpoint", "goal",
+    "item",   "npc",
 };
 
 static RoleDef parseRole(const json& r, const AnimationBank& bank) {
@@ -68,6 +69,13 @@ static RoleDef parseRole(const json& r, const AnimationBank& bank) {
     if (r.contains("size")) {
         const auto size = r.at("size").get<std::array<float, 2>>();
         def.size = {size[0], size[1]};
+    }
+    def.health = r.value("health", 0);
+    if (r.contains("light")) {
+        const json& light = r.at("light");
+        const auto  color = light.at("color").get<std::array<float, 3>>();
+        def.lightRadius   = light.at("radius").get<float>();
+        def.lightColor    = {color[0], color[1], color[2]};
     }
     return def;
 }

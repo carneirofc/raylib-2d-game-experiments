@@ -1,4 +1,5 @@
 #pragma once
+#include <array>
 #include <cstdint>
 
 namespace sc {
@@ -33,7 +34,13 @@ enum InputAction : std::uint8_t {
     ACTION_FIRE,
     ACTION_DASH,
     ACTION_REWIND,
+    ACTION_INTERACT,
+    ACTION_QUICK_USE,
     ACTION_COUNT, // keep last: array sizes / loop bound
+};
+
+inline constexpr std::array<const char*, ACTION_COUNT> kActionNames{
+    "left", "right", "jump", "fire", "dash", "rewind", "talk", "use",
 };
 
 inline constexpr int MAX_KEYS_PER_ACTION = 3; // alternates, e.g. arrows + WASD

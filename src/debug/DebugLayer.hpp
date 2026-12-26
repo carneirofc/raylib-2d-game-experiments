@@ -14,7 +14,7 @@ struct DebugLayer {
     SpriteEditor editor{};
 };
 
-// Toggle HUD (F1) and sprite editor (F2).
+// Toggle HUD (F1), sprite editor (F2) and AI overlay (F3).
 void debugHotkeys(DebugLayer& d);
 
 // Apply queued spawn/despawn requests against the scene (call once per frame).

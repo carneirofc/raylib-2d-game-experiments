@@ -107,6 +107,50 @@
       ],
       "fps": 12,
       "loop": true
+    },
+    "watcher_idle": {
+      "frames": [
+        2
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "watcher_run": {
+      "frames": [
+        2,
+        3
+      ],
+      "fps": 9,
+      "loop": true
+    },
+    "tinker_idle": {
+      "frames": [
+        6
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "seeker_fly": {
+      "frames": [
+        8
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "mender_idle": {
+      "frames": [
+        13
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "mender_run": {
+      "frames": [
+        13,
+        14
+      ],
+      "fps": 10,
+      "loop": true
     }
   }
 }

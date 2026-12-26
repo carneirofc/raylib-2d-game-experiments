@@ -16,6 +16,9 @@ struct Level {
     TileMap                tiles;
     float worldW = 0.0f;
     float worldH = 0.0f;
+    Vector3     ambient = {1.0f, 1.0f, 1.0f};
+    std::string intro;
+    std::string outro;
 };
 
 inline void levelAddSolid(Level& lv, Rectangle r) { lv.solids.push_back(r); }

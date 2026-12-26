@@ -8,6 +8,10 @@
     {
       "name": "characters",
       "json": "assets/sprites/characters.json"
+    },
+    {
+      "name": "boss",
+      "json": "assets/sprites/boss.json"
     }
   ],
   "roles": {
@@ -18,7 +22,15 @@
       "size": [
         28,
         40
-      ]
+      ],
+      "light": {
+        "radius": 210,
+        "color": [
+          0.95,
+          0.9,
+          0.75
+        ]
+      }
     },
     "crowd": {
       "idle": "characters:villager_run",
@@ -47,7 +59,15 @@
       "size": [
         28,
         30
-      ]
+      ],
+      "light": {
+        "radius": 60,
+        "color": [
+          1.0,
+          0.4,
+          0.25
+        ]
+      }
     },
     "flyer": {
       "idle": "characters:bat_fly",
@@ -69,14 +89,30 @@
       "size": [
         24,
         26
-      ]
+      ],
+      "light": {
+        "radius": 60,
+        "color": [
+          0.9,
+          0.7,
+          0.25
+        ]
+      }
     },
     "heart": {
       "idle": "tiles:heart",
       "size": [
         28,
         28
-      ]
+      ],
+      "light": {
+        "radius": 80,
+        "color": [
+          0.95,
+          0.3,
+          0.35
+        ]
+      }
     },
     "spikes": {
       "idle": "tiles:spikes",
@@ -90,21 +126,142 @@
       "size": [
         30,
         18
-      ]
+      ],
+      "light": {
+        "radius": 50,
+        "color": [
+          0.9,
+          0.4,
+          0.3
+        ]
+      }
     },
     "checkpoint": {
       "idle": "tiles:checkpoint",
       "size": [
         32,
         20
-      ]
+      ],
+      "light": {
+        "radius": 120,
+        "color": [
+          0.4,
+          0.75,
+          1.0
+        ]
+      }
     },
     "goal": {
       "idle": "tiles:goal",
       "size": [
         30,
         36
-      ]
+      ],
+      "light": {
+        "radius": 200,
+        "color": [
+          1.0,
+          0.75,
+          0.4
+        ]
+      }
+    },
+    "guard": {
+      "idle": "characters:watcher_idle",
+      "run": "characters:watcher_run",
+      "size": [
+        28,
+        40
+      ],
+      "health": 50
+    },
+    "seeker": {
+      "idle": "characters:seeker_fly",
+      "size": [
+        28,
+        28
+      ],
+      "health": 20,
+      "light": {
+        "radius": 70,
+        "color": [
+          0.75,
+          0.45,
+          0.95
+        ]
+      }
+    },
+    "mender": {
+      "idle": "characters:mender_idle",
+      "run": "characters:mender_run",
+      "size": [
+        22,
+        30
+      ],
+      "health": 20,
+      "light": {
+        "radius": 80,
+        "color": [
+          0.35,
+          0.95,
+          0.55
+        ]
+      }
+    },
+    "warden": {
+      "idle": "boss:warden_idle",
+      "run": "boss:warden_run",
+      "size": [
+        62,
+        62
+      ],
+      "health": 380,
+      "light": {
+        "radius": 190,
+        "color": [
+          1.0,
+          0.45,
+          0.25
+        ]
+      }
+    },
+    "item": {
+      "size": [
+        26,
+        28
+      ],
+      "light": {
+        "radius": 90,
+        "color": [
+          0.45,
+          0.85,
+          1.0
+        ]
+      }
+    },
+    "npc": {
+      "size": [
+        44,
+        44
+      ],
+      "light": {
+        "radius": 170,
+        "color": [
+          1.0,
+          0.8,
+          0.5
+        ]
+      }
+    },
+    "bullet": {
+      "light": {
+        "radius": 45,
+        "color": [
+          1.0,
+          0.75,
+          0.3
+        ]
+      }
     }
   }
 }

@@ -1,0 +1,91 @@
+{
+  "npcs": [
+    { "id": "mossa", "name": "Mossa", "sprite": "characters:villager_idle", "greet": "mossa" },
+    { "id": "pip", "name": "Pip", "sprite": "characters:tinker_idle", "greet": "pip" },
+    { "id": "sol", "name": "Sol", "sprite": "characters:hero_idle", "greet": "sol" }
+  ],
+  "nodes": [
+    { "id": "arrival", "to": "arrival_hands", "do": [{ "quest": "mend_hourglass" }],
+      "text": "Three nights ago the Hourglass of Dawn cracked. Since then the sky keeps forgetting what hour it is." },
+    { "id": "arrival_hands",
+      "text": "And you? When you stumble, the last few seconds come loose in your hands. Hold R, and they run backwards." },
+
+    { "id": "mossa", "speaker": "Mossa",
+      "redirect": [
+        { "if": [{ "quest": "clear_road", "is": "done" }], "to": "mossa_thanks" },
+        { "if": [{ "quest": "clear_road", "is": "active" }], "to": "mossa_waiting" }
+      ],
+      "text": "Oh! A walker with sand in their pockets. You felt it break too, didn't you?",
+      "choices": [
+        { "text": "What broke?", "to": "mossa_hourglass" },
+        { "text": "The road looks dangerous.", "to": "mossa_road" },
+        { "text": "I should get going." }
+      ] },
+    { "id": "mossa_hourglass", "speaker": "Mossa", "to": "mossa_watcher",
+      "text": "The Hourglass of Dawn. Three shards of it: one here, one in the dunes, and one in the Frost Keep, where the Warden sits on it like a hen." },
+    { "id": "mossa_watcher", "speaker": "Mossa", "to": "mossa",
+      "text": "Ours was taken by a watcher near the far gate. Watchers see a long way ahead, but hardly anything behind them." },
+    { "id": "mossa_road", "speaker": "Mossa",
+      "text": "Machines, all over it. Send four of them home and my cloud feather is yours.",
+      "choices": [
+        { "text": "Deal.", "do": [{ "quest": "clear_road" }, { "give": "glowcap", "count": 2 }], "to": "mossa_deal" },
+        { "text": "Maybe later." }
+      ] },
+    { "id": "mossa_deal", "speaker": "Mossa",
+      "text": "Take these glowcaps. Press Q to eat one when it hurts, or Tab to look through your bag." },
+    { "id": "mossa_waiting", "speaker": "Mossa",
+      "text": "Still clanking out there. Four of them, remember. Landing on their heads counts." },
+    { "id": "mossa_thanks", "speaker": "Mossa",
+      "text": "Listen to that. Birds! Open your bag and put the feather on, it does nothing in a pocket." },
+
+    { "id": "dunes_arrival",
+      "text": "Past the gate it is noon. It has been noon for three days." },
+    { "id": "pip", "speaker": "Pip",
+      "text": "Mind the crates! Pip's Fine Salvage, open all noon. Which is all there is.",
+      "choices": [
+        { "text": "Trade 10 coins for the ember core.", "if": [{ "coins": 10 }, { "not": "ember_sold" }],
+          "do": [{ "coins": -10 }, { "give": "ember_core" }, { "flag": "ember_sold" }], "to": "pip_sold" },
+        { "text": "What do you sell?", "if": [{ "not": "ember_sold" }], "to": "pip_wares" },
+        { "text": "Need a hand?", "if": [{ "quest": "spring_cleaning", "is": "unknown" }],
+          "do": [{ "quest": "spring_cleaning" }], "to": "pip_job" },
+        { "text": "What is flying around out there?", "to": "pip_grinners" },
+        { "text": "Bye, Pip." }
+      ] },
+    { "id": "pip_wares", "speaker": "Pip", "to": "pip",
+      "text": "One ember core. Barely singed. Ten coins and your shots will bite." },
+    { "id": "pip_sold", "speaker": "Pip", "to": "pip",
+      "text": "Pleasure! Wear it, don't lick it. You can only wear two things at once, so choose." },
+    { "id": "pip_job", "speaker": "Pip", "to": "pip",
+      "text": "Flatten three machines for me. Boots only! Bullet holes ruin the resale value." },
+    { "id": "pip_grinners", "speaker": "Pip", "to": "pip_menders",
+      "text": "Grinners. Walls won't stop them, they always find the way round. The little gold ones are worse." },
+    { "id": "pip_menders", "speaker": "Pip", "to": "pip",
+      "text": "Menders. Every dent you make, they hammer out again. They scare easily, so deal with them first." },
+
+    { "id": "keep_arrival",
+      "text": "The Frost Keep. No windows, and no hour at all. Something heavy is pacing further in." },
+    { "id": "sol", "speaker": "Sol",
+      "redirect": [{ "if": [{ "flag": "lantern_given" }], "to": "sol_warden" }],
+      "text": "You came down here without a light? Take mine. I know this dark by heart.",
+      "do": [{ "give": "sun_lantern" }, { "flag": "lantern_given" }], "to": "sol_warden" },
+    { "id": "sol_warden", "speaker": "Sol",
+      "text": "The Warden lowers its head before it charges. Jump, then hit it while it catches its breath. Below half strength it starts to leap." },
+
+    { "id": "ending", "to": "ending_choice", "do": [{ "take": "meadow_shard" }, { "take": "dune_shard" }, { "take": "frost_shard" }],
+      "text": "The shards lean toward each other in your hands, all humming the same hour." },
+    { "id": "ending_choice",
+      "text": "The hourglass is almost whole. The last seam waits for you.",
+      "choices": [
+        { "text": "Mend it.", "do": [{ "flag": "ending_mend" }], "to": "ending_mend" },
+        { "text": "Let the sand go.", "do": [{ "flag": "ending_release" }], "to": "ending_release" },
+        { "text": "Mend it, but keep one grain.", "if": [{ "has": "time_crumb" }],
+          "do": [{ "take": "time_crumb" }, { "flag": "ending_grain" }], "to": "ending_grain" }
+      ] },
+    { "id": "ending_mend",
+      "text": "The seam closes. Somewhere above, morning arrives, a little out of breath. Your hands are only hands again." },
+    { "id": "ending_release",
+      "text": "The sand runs out between your fingers and nobody counts it. It stays evening for as long as people like." },
+    { "id": "ending_grain",
+      "text": "Dawn comes on time. In your pocket, one second waits, in case you ever need it." }
+  ]
+}

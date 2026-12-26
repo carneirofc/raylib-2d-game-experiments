@@ -18,12 +18,14 @@ struct ThemeArt {
     int          backdropColumns;
     Color        sky;
     Color        ground;
+    Color        scenery = WHITE;
 };
 
 constexpr std::array<ThemeArt, THEME_COUNT> kThemes{{
     {20, 0, 6, 2, {127, 240, 165, 255}, {46, 176, 130, 255}},
     {60, 40, 4, 2, {251, 201, 123, 255}, {203, 129, 94, 255}},
     {100, 80, 0, 4, {223, 246, 245, 255}, {194, 227, 232, 255}},
+    {100, 80, 0, 4, {98, 112, 150, 255}, {85, 103, 142, 255}, {112, 116, 156, 255}},
 }};
 constexpr std::int16_t kBody       = 120;
 constexpr std::int16_t kBodyBottom = 140;
@@ -74,6 +76,7 @@ Rectangle atlasRect(int frame) {
 Theme themeFromName(const std::string& name) {
     if (name == "sand") return THEME_SAND;
     if (name == "snow") return THEME_SNOW;
+    if (name == "cave") return THEME_CAVE;
     return THEME_GRASS;
 }
 
@@ -154,7 +157,7 @@ void backdropDraw(Theme theme, const Texture2D& backgrounds, Rectangle view, Vec
         const int column = art.backdropColumn + ((i % art.backdropColumns) + art.backdropColumns) % art.backdropColumns;
         const Rectangle src{column * kCell + kBleedInset, kCell + kBleedInset,
                             kCell - 2.0f * kBleedInset, kCell - 2.0f * kBleedInset};
-        DrawTexturePro(backgrounds, src, {drift + i * side, sceneryY, side, side}, {0.0f, 0.0f}, 0.0f, WHITE);
+        DrawTexturePro(backgrounds, src, {drift + i * side, sceneryY, side, side}, {0.0f, 0.0f}, 0.0f, art.scenery);
     }
     DrawRectangleRec(view, Fade(art.sky, kHaze));
 }

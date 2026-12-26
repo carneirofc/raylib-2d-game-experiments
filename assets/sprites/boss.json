@@ -1,0 +1,28 @@
+{
+  "texture": "characters.png",
+  "scale": 3.4,
+  "facesLeft": true,
+  "grid": {
+    "frameW": 24,
+    "frameH": 24,
+    "margin": 0,
+    "spacing": 0
+  },
+  "animations": {
+    "warden_idle": {
+      "frames": [
+        11
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "warden_run": {
+      "frames": [
+        11,
+        12
+      ],
+      "fps": 7,
+      "loop": true
+    }
+  }
+}
