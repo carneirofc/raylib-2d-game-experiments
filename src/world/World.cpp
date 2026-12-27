@@ -2,40 +2,36 @@
 
 namespace sc {
 
+template <class Fn>
+static void forEachComponent(World& w, Fn&& fn) {
+    fn(w.flags, std::uint32_t{FLAG_NONE});
+    fn(w.pos, Vector2{});
+    fn(w.prevPos, Vector2{});
+    fn(w.vel, Vector2{});
+    fn(w.size, Vector2{16.0f, 16.0f});
+    fn(w.role, std::uint8_t{ROLE_CROWD});
+    fn(w.trigger, std::uint8_t{TRIGGER_COIN});
+    fn(w.payload, std::uint8_t{NO_PAYLOAD});
+    fn(w.anim, AnimState{});
+    fn(w.fx, SpriteFx{});
+    fn(w.intent, Intent{});
+    fn(w.ai, AIState{});
+    fn(w.tint, std::uint32_t{0xFFFFFFFFu});
+    fn(w.health, std::int16_t{0});
+    fn(w.maxHealth, std::int16_t{0});
+    fn(w.lifetime, -1.0f);
+    fn(w.cooldown, 0.0f);
+    fn(w.team, std::uint8_t{TEAM_NEUTRAL});
+}
+
 static void worldGrow(World& w, std::size_t n) {
-    w.flags.resize(n, FLAG_NONE);
-    w.pos.resize(n);
-    w.vel.resize(n);
-    w.size.resize(n, Vector2{16.0f, 16.0f});
-    w.sheet.resize(n, 0);
-    w.anim.resize(n);
-    w.fx.resize(n);
-    w.intent.resize(n);
-    w.ai.resize(n);
-    w.tint.resize(n, 0xFFFFFFFFu);
-    w.health.resize(n, 0);
-    w.lifetime.resize(n, -1.0f);
-    w.cooldown.resize(n, 0.0f);
-    w.team.resize(n, TEAM_NEUTRAL);
+    forEachComponent(w, [n](auto& column, const auto& initial) { column.resize(n, initial); });
     w.generation.resize(n, 0);
     w.denseSlot.resize(n, INVALID_INDEX);
 }
 
 void worldInit(World& w, std::size_t reserve) {
-    w.flags.reserve(reserve);
-    w.pos.reserve(reserve);
-    w.vel.reserve(reserve);
-    w.size.reserve(reserve);
-    w.sheet.reserve(reserve);
-    w.anim.reserve(reserve);
-    w.fx.reserve(reserve);
-    w.intent.reserve(reserve);
-    w.ai.reserve(reserve);
-    w.tint.reserve(reserve);
-    w.health.reserve(reserve);
-    w.lifetime.reserve(reserve);
-    w.cooldown.reserve(reserve);
-    w.team.reserve(reserve);
+    forEachComponent(w, [reserve](auto& column, const auto&) { column.reserve(reserve); });
     w.generation.reserve(reserve);
     w.dense.reserve(reserve);
     w.denseSlot.reserve(reserve);
@@ -51,20 +47,8 @@ Entity worldCreate(World& w) {
         e = static_cast<EntityIndex>(w.flags.size());
         worldGrow(w, w.flags.size() + 1);
     }
-    w.flags[e]  = FLAG_ACTIVE;
-    w.pos[e]    = {};
-    w.vel[e]    = {};
-    w.size[e]   = {16.0f, 16.0f};
-    w.sheet[e]    = 0;
-    w.anim[e]     = {};
-    w.fx[e]       = {};
-    w.intent[e]   = {};
-    w.ai[e]       = {};
-    w.tint[e]     = 0xFFFFFFFFu;
-    w.health[e]   = 0;
-    w.lifetime[e] = -1.0f;   // persistent until a spawner sets a TTL
-    w.cooldown[e] = 0.0f;
-    w.team[e]     = TEAM_NEUTRAL;
+    forEachComponent(w, [e](auto& column, const auto& initial) { column[e] = initial; });
+    w.flags[e] = FLAG_ACTIVE;
 
     // Append to the dense list.
     w.denseSlot[e] = static_cast<std::uint32_t>(w.aliveCount);
@@ -91,6 +75,32 @@ void worldDestroy(World& w, Entity handle) {
     w.flags[e] = FLAG_NONE;
     ++w.generation[e]; // invalidate any stored handle to this slot
     w.freeList.push_back(e);
+}
+
+void worldClear(World& w) {
+    while (w.aliveCount > 0) worldDestroy(w, worldHandle(w, w.dense[w.aliveCount - 1]));
+    w.destroyQueue.clear();
+    w.actors.clear();
+    w.bullets.clear();
+    w.triggers.clear();
+    w.wounded.clear();
+}
+
+void worldBeginTick(World& w) {
+    w.prevPos = w.pos;
+    w.actors.clear();
+    w.bullets.clear();
+    w.triggers.clear();
+    w.wounded.clear();
+    for (std::size_t k = 0; k < w.aliveCount; ++k) {
+        const EntityIndex   e = w.dense[k];
+        const std::uint32_t f = w.flags[e];
+        if (!(f & (FLAG_ACTOR | FLAG_BULLET | FLAG_TRIGGER))) continue;
+        if ((f & FLAG_ACTOR) && w.health[e] > 0 && w.health[e] < w.maxHealth[e]) w.wounded.push_back(e);
+        if (f & FLAG_ACTOR)       w.actors.push_back(e);
+        else if (f & FLAG_BULLET) w.bullets.push_back(e);
+        else                      w.triggers.push_back(e);
+    }
 }
 
 void worldFlushDestroys(World& w) {

@@ -1,0 +1,113 @@
+{
+  "texture": "tiles.png",
+  "scale": 2.0,
+  "facesLeft": false,
+  "grid": {
+    "frameW": 18,
+    "frameH": 18,
+    "margin": 0,
+    "spacing": 0
+  },
+  "animations": {
+    "coin": {
+      "frames": [
+        151,
+        152
+      ],
+      "fps": 5,
+      "loop": true
+    },
+    "heart": {
+      "frames": [
+        44
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "spikes": {
+      "frames": [
+        68
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "spring": {
+      "frames": [
+        107
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "checkpoint": {
+      "frames": [
+        148
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "goal": {
+      "frames": [
+        111,
+        112
+      ],
+      "fps": 4,
+      "loop": true
+    },
+    "item_glowcap": {
+      "frames": [
+        128
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "item_time_crumb": {
+      "frames": [
+        8
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "item_amber": {
+      "frames": [
+        7
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "item_feather": {
+      "frames": [
+        156
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "item_slippers": {
+      "frames": [
+        164
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "item_ember": {
+      "frames": [
+        110
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "item_lantern": {
+      "frames": [
+        11
+      ],
+      "fps": 1,
+      "loop": true
+    },
+    "item_shard": {
+      "frames": [
+        67
+      ],
+      "fps": 1,
+      "loop": true
+    }
+  }
+}

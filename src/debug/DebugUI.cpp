@@ -4,14 +4,9 @@
 
 namespace sc {
 
-static const char* kBehaviorNames[AI_COUNT] = {
-    "patrol", "chaser", "sentry", "flyer", "coward",
-};
 static const char* behaviorName(std::uint8_t b) {
     return b < AI_COUNT ? kBehaviorNames[b] : "?";
 }
-
-static const char* kActionNames[ACTION_COUNT] = { "left", "right", "jump", "fire" };
 
 void debugHud(DebugState& dbg, World& w, Physics& phys, PlayerConfig& player,
               InputState& input, JuiceConfig& juice) {
@@ -22,7 +17,7 @@ void debugHud(DebugState& dbg, World& w, Physics& phys, PlayerConfig& player,
 
     ImGui::Text("FPS: %d  (%.2f ms)", GetFPS(), GetFrameTime() * 1000.0f);
     ImGui::Text("Entities alive: %zu / cap %zu", w.aliveCount, worldCapacity(w));
-    ImGui::Text("Drawn last frame: %d", dbg.drawnLastFrame);
+    ImGui::Text("Drawn last frame: %d in %d batches", dbg.lastFrame.drawn, dbg.lastFrame.batches);
 
     ImGui::SeparatorText("Crowd");
     static int spawnN = 1000;
@@ -32,7 +27,8 @@ void debugHud(DebugState& dbg, World& w, Physics& phys, PlayerConfig& player,
     if (ImGui::Button("Despawn")) dbg.despawnRequest += spawnN;
 
     ImGui::SeparatorText("Enemies");
-    ImGui::Combo("brain", &dbg.enemyBehavior, kBehaviorNames, AI_COUNT);
+    ImGui::Checkbox("Show brains (F3)", &dbg.showBrains);
+    ImGui::Combo("brain", &dbg.enemyBehavior, kBehaviorNames.data(), AI_COUNT);
     if (ImGui::Button("Spawn enemy near player")) dbg.enemyRequest += 1;
 
     ImGui::SeparatorText("Physics");
@@ -42,6 +38,10 @@ void debugHud(DebugState& dbg, World& w, Physics& phys, PlayerConfig& player,
     ImGui::SeparatorText("Player");
     ImGui::SliderFloat("move speed", &player.moveSpeed, 0.0f, 800.0f);
     ImGui::SliderFloat("jump speed", &player.jumpSpeed, 0.0f, 1200.0f);
+    ImGui::SliderInt("air jumps", &player.airJumps, 0, 5);
+    ImGui::SliderFloat("coyote time", &player.coyoteTime, 0.0f, 0.3f, "%.3f s");
+    ImGui::SliderFloat("dash speed", &player.dashSpeed, 0.0f, 1500.0f);
+    ImGui::SliderFloat("dash time", &player.dashTime, 0.02f, 0.5f, "%.3f s");
 
     ImGui::SeparatorText("Input");
     ImGui::SliderFloat("buffer window", &input.bufferWindow, 0.02f, 0.30f, "%.3f s");
@@ -119,7 +119,8 @@ void debugHud(DebugState& dbg, World& w, Physics& phys, PlayerConfig& player,
         ImGui::Text("scale (%.2f, %.2f)  lean %.1f  flash %.2f",
                     fx.drawX, fx.drawY, fx.lean, fx.flash);
         if (w.flags[e] & FLAG_ENEMY)
-            ImGui::Text("brain: %s", behaviorName(w.ai[e].behavior));
+            ImGui::Text("brain: %s  state %u  timer %.2f", behaviorName(w.ai[e].behavior),
+                        w.ai[e].state, w.ai[e].timer);
     } else if (dbg.inspected != INVALID_ENTITY) {
         ImGui::TextDisabled("(not alive)");
     }

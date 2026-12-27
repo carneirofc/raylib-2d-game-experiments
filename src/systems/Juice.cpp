@@ -20,7 +20,15 @@ static inline float springStep(float x, float& v, float stiffness, float damping
     return x + v * dt;
 }
 
+static inline bool springAtRest(const SpriteFx& fx) {
+    constexpr float kEpsilon = 1e-4f;
+    return fx.flash <= 0.0f && std::fabs(fx.scaleX - 1.0f) < kEpsilon &&
+           std::fabs(fx.scaleY - 1.0f) < kEpsilon && std::fabs(fx.velX) < kEpsilon &&
+           std::fabs(fx.velY) < kEpsilon;
+}
+
 void juiceUpdate(World& w, const JuiceConfig& cfg, float dt, float time) {
+    const float breatheWave = std::sin(time * cfg.breatheSpeed) * cfg.breatheAmp;
     for (std::size_t k = 0; k < w.aliveCount; ++k) {
         const EntityIndex e = w.dense[k];
         SpriteFx& fx = w.fx[e];
@@ -36,6 +44,8 @@ void juiceUpdate(World& w, const JuiceConfig& cfg, float dt, float time) {
             continue;
         }
 
+        if (!(w.flags[e] & FLAG_ACTOR) && springAtRest(fx)) continue;
+
         // Spring the squash/stretch back toward rest.
         fx.scaleX = springStep(fx.scaleX, fx.velX, cfg.stiffness, cfg.damping, dt);
         fx.scaleY = springStep(fx.scaleY, fx.velY, cfg.stiffness, cfg.damping, dt);
@@ -50,7 +60,7 @@ void juiceUpdate(World& w, const JuiceConfig& cfg, float dt, float time) {
         if (w.flags[e] & FLAG_ACTOR) {
             const bool grounded = w.flags[e] & FLAG_GROUNDED;
             if (grounded && std::fabs(w.vel[e].x) < 1.0f)
-                breathe = std::sin(time * cfg.breatheSpeed) * cfg.breatheAmp;
+                breathe = breatheWave;
             lean = std::clamp(w.vel[e].x * cfg.leanPerVel, -cfg.leanMax, cfg.leanMax);
         }
         // Breathe taller => slightly thinner, same volume-preserving idea.

@@ -7,6 +7,55 @@ using nlohmann::json;
 
 namespace sc {
 
+static SpriteSheet parseSheet(const json& j, std::uint16_t texId, const Texture2D& tex) {
+    SpriteSheet s{};
+    s.texId = texId;
+    s.texW  = tex.width;
+    s.texH  = tex.height;
+    if (j.contains("grid")) {
+        const auto& g  = j.at("grid");
+        s.grid.frameW  = g.value("frameW", 32);
+        s.grid.frameH  = g.value("frameH", 32);
+        s.grid.margin  = g.value("margin", 0);
+        s.grid.spacing = g.value("spacing", 0);
+    }
+    s.scale     = j.value("scale", 0.0f);
+    s.facesLeft = j.value("facesLeft", false);
+    sheetRecompute(s);
+    return s;
+}
+
+static std::vector<AnimationDef> parseAnimations(const json& j) {
+    std::vector<AnimationDef> out;
+    if (!j.contains("animations")) return out;
+    for (const auto& [name, a] : j.at("animations").items()) {
+        AnimationDef d;
+        d.name   = name;
+        d.fps    = a.value("fps", 8.0f);
+        d.loop   = a.value("loop", true);
+        d.frames = a.value("frames", std::vector<int>{});
+        out.push_back(std::move(d));
+    }
+    return out;
+}
+
+static void storeAnimations(AnimationBank& b, std::uint16_t sheetIdx,
+                            std::vector<AnimationDef> parsed) {
+    for (std::size_t i = 0; i < b.defs.size(); ++i)
+        if (b.defSheet[i] == sheetIdx) b.defs[i].frames.clear();
+
+    for (AnimationDef& d : parsed) {
+        const std::string key = b.sheetName[sheetIdx] + ":" + d.name;
+        if (auto it = b.nameToId.find(key); it != b.nameToId.end()) {
+            b.defs[it->second] = std::move(d);
+            continue;
+        }
+        b.nameToId[key] = static_cast<int>(b.defs.size());
+        b.defs.push_back(std::move(d));
+        b.defSheet.push_back(sheetIdx);
+    }
+}
+
 static bool bankParseInto(AnimationBank& b, std::uint16_t sheetIdx,
                           const std::string& jsonPath, const std::string& assetDir,
                           TextureCache& textures) {
@@ -15,67 +64,47 @@ static bool bankParseInto(AnimationBank& b, std::uint16_t sheetIdx,
         TraceLog(LOG_WARNING, "AnimationBank: cannot open %s", jsonPath.c_str());
         return false;
     }
-    json j;
     try {
-        f >> j;
-    } catch (const std::exception& e) {
-        TraceLog(LOG_WARNING, "AnimationBank: parse error in %s: %s", jsonPath.c_str(), e.what());
+        const json                j       = json::parse(f);
+        std::vector<AnimationDef> parsed  = parseAnimations(j);
+        const std::string         texFile = j.value("texture", std::string{});
+        const std::uint16_t       texId =
+            texLoad(textures, assetDir.empty() ? texFile : assetDir + "/" + texFile);
+        b.sheets[sheetIdx] = parseSheet(j, texId, texGet(textures, texId));
+        storeAnimations(b, sheetIdx, std::move(parsed));
+    } catch (const json::exception& e) {
+        TraceLog(LOG_WARNING, "AnimationBank: bad data in %s: %s", jsonPath.c_str(), e.what());
         return false;
     }
-
-    std::string texFile = j.value("texture", std::string{});
-    std::string texPath = assetDir.empty() ? texFile : assetDir + "/" + texFile;
-    std::uint16_t texId = texLoad(textures, texPath);
-    const Texture2D& tex = texGet(textures, texId);
-
-    SpriteSheet s{};
-    s.texId = texId;
-    s.texW  = tex.width;
-    s.texH  = tex.height;
-    if (j.contains("grid")) {
-        const auto& g = j["grid"];
-        s.grid.frameW  = g.value("frameW", 32);
-        s.grid.frameH  = g.value("frameH", 32);
-        s.grid.margin  = g.value("margin", 0);
-        s.grid.spacing = g.value("spacing", 0);
-    }
-    sheetRecompute(s);
-    b.sheets[sheetIdx] = s;
-
-    // Drop defs previously belonging to this sheet (reload case), then re-add.
-    for (std::size_t i = 0; i < b.defs.size();) {
-        if (b.defSheet[i] == sheetIdx) {
-            b.defs.erase(b.defs.begin() + i);
-            b.defSheet.erase(b.defSheet.begin() + i);
-        } else {
-            ++i;
-        }
-    }
-    // Erasing shifts flat ids, so rebuild the whole name->id map.
-    b.nameToId.clear();
-    for (std::size_t i = 0; i < b.defs.size(); ++i)
-        b.nameToId[b.sheetName[b.defSheet[i]] + ":" + b.defs[i].name] = static_cast<int>(i);
-
-    if (j.contains("animations")) {
-        for (auto& [animName, a] : j["animations"].items()) {
-            AnimationDef d;
-            d.name = animName;
-            d.fps  = a.value("fps", 8.0f);
-            d.loop = a.value("loop", true);
-            if (a.contains("frames"))
-                for (auto& fr : a["frames"]) d.frames.push_back(fr.get<int>());
-
-            int id = static_cast<int>(b.defs.size());
-            b.defs.push_back(std::move(d));
-            b.defSheet.push_back(sheetIdx);
-            b.nameToId[b.sheetName[sheetIdx] + ":" + b.defs.back().name] = id;
-        }
-    }
-
-    TraceLog(LOG_INFO, "AnimationBank: loaded sheet '%s' (%dx%d, %d anims)",
-             b.sheetName[sheetIdx].c_str(), tex.width, tex.height,
-             (int)bankAnimsOfSheet(b, sheetIdx).size());
+    bankBake(b);
+    TraceLog(LOG_INFO, "AnimationBank: loaded sheet '%s' (%zu anims)",
+             b.sheetName[sheetIdx].c_str(), bankAnimsOfSheet(b, sheetIdx).size());
     return true;
+}
+
+static Rectangle insetAgainstBleeding(Rectangle r) {
+    constexpr float kInset = 0.02f;
+    return {r.x + kInset, r.y + kInset, r.width - 2.0f * kInset, r.height - 2.0f * kInset};
+}
+
+void bankBake(AnimationBank& b) {
+    b.clips.clear();
+    b.clipFrames.clear();
+    for (std::size_t i = 0; i < b.defs.size(); ++i) {
+        const AnimationDef& d     = b.defs[i];
+        const SpriteSheet&  sheet = b.sheets[b.defSheet[i]];
+        AnimClip clip;
+        clip.firstFrame = static_cast<std::uint32_t>(b.clipFrames.size());
+        clip.length     = static_cast<std::uint16_t>(d.frames.size());
+        clip.texId      = sheet.texId;
+        clip.duration   = animFrameDuration(d);
+        clip.drawSize   = {sheet.grid.frameW * sheet.scale, sheet.grid.frameH * sheet.scale};
+        clip.loop       = d.loop;
+        clip.facesLeft  = sheet.facesLeft;
+        for (int frame : d.frames)
+            b.clipFrames.push_back(insetAgainstBleeding(sheetFrameRect(sheet, frame)));
+        b.clips.push_back(clip);
+    }
 }
 
 bool bankLoadSheet(AnimationBank& b, const std::string& name,
@@ -118,6 +147,8 @@ bool bankSaveSheet(const AnimationBank& b, std::uint16_t idx) {
             catch (...) {}
         }
     }
+    j["scale"]     = sh.scale;
+    j["facesLeft"] = sh.facesLeft;
     j["grid"] = {{"frameW", sh.grid.frameW}, {"frameH", sh.grid.frameH},
                  {"margin", sh.grid.margin}, {"spacing", sh.grid.spacing}};
 

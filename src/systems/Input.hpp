@@ -1,22 +1,8 @@
 #pragma once
-#include "world/World.hpp"
-#include "gfx/AnimationBank.hpp"
-#include "systems/Juice.hpp" // JuiceConfig, juiceKick
+#include <array>
 #include <cstdint>
 
 namespace sc {
-
-// Animation ids the player uses, resolved once at startup.
-struct PlayerAnims {
-    int idle = -1;
-    int run  = -1;
-    int jump = -1;
-};
-
-struct PlayerConfig {
-    float moveSpeed = 220.0f; // px/s horizontal
-    float jumpSpeed = 520.0f; // px/s initial upward
-};
 
 // ===========================================================================
 // Reusable input layer — a reference pattern for input under a FIXED TIMESTEP.
@@ -46,7 +32,15 @@ enum InputAction : std::uint8_t {
     ACTION_RIGHT,
     ACTION_JUMP,
     ACTION_FIRE,
+    ACTION_DASH,
+    ACTION_REWIND,
+    ACTION_INTERACT,
+    ACTION_QUICK_USE,
     ACTION_COUNT, // keep last: array sizes / loop bound
+};
+
+inline constexpr std::array<const char*, ACTION_COUNT> kActionNames{
+    "left", "right", "jump", "fire", "dash", "rewind", "talk", "use",
 };
 
 inline constexpr int MAX_KEYS_PER_ACTION = 3; // alternates, e.g. arrows + WASD
@@ -89,18 +83,15 @@ inline float inputAxis(const InputState& in, InputAction neg, InputAction pos) {
     return (in.held[pos] ? 1.0f : 0.0f) - (in.held[neg] ? 1.0f : 0.0f);
 }
 
-// Game-specific: bind this game's actions onto the player's Intent, built on the
-// generic queries above. The jump is consumed from its buffer only when grounded
-// (so a press just before landing still fires) and cleared on consume (one press
-// = one jump, even across catch-up steps). Enemies get Intent from aiUpdate
-// instead — control/weapon can't tell the two sources apart.
-void inputUpdate(World& w, InputState& in);
+inline void inputReleaseBuffers(InputState& in) {
+    for (float& pending : in.buffer) pending = 0.0f;
+}
 
-// Intent -> effects. Consumes intent[] for every actor (FLAG_PLAYER|FLAG_ENEMY):
-// horizontal velocity, jump (only when grounded), facing flip, and animation
-// selection. A successful jump kicks the squash/stretch spring (juice). Firing
-// is handled separately by weaponUpdate (it needs to spawn).
-void controlUpdate(World& w, const PlayerConfig& cfg, const PlayerAnims& anims,
-                   const JuiceConfig& juice);
+inline void inputReleaseAll(InputState& in) {
+    for (int a = 0; a < ACTION_COUNT; ++a) {
+        in.held[a] = false;
+    }
+    inputReleaseBuffers(in);
+}
 
 } // namespace sc

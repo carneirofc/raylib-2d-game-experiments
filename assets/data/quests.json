@@ -1,0 +1,8 @@
+[
+  { "id": "mend_hourglass", "title": "The Hourglass of Dawn", "hint": "Find the three shards",
+    "event": "shard", "count": 3 },
+  { "id": "clear_road", "title": "Clear the road", "hint": "Defeat machines for Mossa",
+    "event": "enemy_died", "count": 4, "rewards": [{ "give": "cloud_feather" }] },
+  { "id": "spring_cleaning", "title": "Spring cleaning", "hint": "Stomp machines for Pip",
+    "event": "stomp", "count": 3, "rewards": [{ "give": "amber_ward", "count": 2 }] }
+]

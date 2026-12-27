@@ -1,0 +1,8 @@
+foreach(suite audio world collision control combat rewind level inventory story brains campaign)
+  add_executable(test_${suite} ${suite}_test.cpp)
+  target_link_libraries(test_${suite} PRIVATE game)
+  target_include_directories(test_${suite} PRIVATE ${CMAKE_SOURCE_DIR}/tools)
+  sc_warnings(test_${suite})
+  add_test(NAME ${suite} COMMAND test_${suite} WORKING_DIRECTORY ${CMAKE_SOURCE_DIR})
+  set_tests_properties(${suite} PROPERTIES TIMEOUT 60)
+endforeach()

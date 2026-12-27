@@ -11,6 +11,7 @@ links for the techniques this project leans on.
 |-----|--------------|
 | [README.md](../README.md) | Project overview, build/run, controls, layout, architecture deep-dives (input layer, juice, extending AI). |
 | [CLAUDE.md](../CLAUDE.md) | Contributor/agent guide — conventions and the data-oriented design rules. |
+| [patterns.md](patterns.md) | Study guide: every design pattern in the project, where it lives, its trade-offs and exercises. |
 | **docs/references.md** (this page) | Dependency pins, release pipeline, upgrade notes, external references. |
 
 ## Dependencies (pinned)
@@ -21,13 +22,12 @@ All deps are fetched at configure time via CMake [`FetchContent`](https://cmake.
 |---------|-----------------|------------------|------|--------------------|
 | raylib | `5.5` | **5.5** | Window, rendering, input, audio | [repo](https://github.com/raysan5/raylib) · [home](https://www.raylib.com/) · [cheatsheet](https://www.raylib.com/cheatsheet/cheatsheet.html) · [examples](https://www.raylib.com/examples.html) |
 | Dear ImGui | `v1.92.1` | **1.92.1** (`IMGUI_VERSION_NUM` 19210) | Debug HUD + sprite/animation editor | [repo](https://github.com/ocornut/imgui) · [wiki](https://github.com/ocornut/imgui/wiki) |
-| rlImGui | `main` *(moving)* | commit [`ef129d1`](https://github.com/raylib-extras/rlImGui/commit/ef129d1858373b6fe332c45f85a1dfc1421bebae) · 2026‑06‑16 | raylib ↔ ImGui backend glue | [repo](https://github.com/raylib-extras/rlImGui) |
+| rlImGui | `ef129d1` | commit [`ef129d1`](https://github.com/raylib-extras/rlImGui/commit/ef129d1858373b6fe332c45f85a1dfc1421bebae) · 2026‑06‑16 | raylib ↔ ImGui backend glue | [repo](https://github.com/raylib-extras/rlImGui) |
 | nlohmann/json | `v3.11.3` | **3.11.3** | Sprite / level JSON sidecars | [repo](https://github.com/nlohmann/json) · [docs](https://json.nlohmann.me/) |
 
-> **rlImGui tracks `main`, not a release tag.** It has no versioned releases, so the pin is
-> a moving branch and a fresh configure can pull newer glue than a previous one — the commit
-> above is what's resolved today. If a build breaks after a clean checkout, pin that exact
-> rlImGui commit in `CMakeLists.txt` (`GIT_TAG ef129d1…`) before bisecting your own code.
+> **rlImGui is pinned to a commit** because it has no versioned releases and its `main` now
+> needs a newer Dear ImGui than 1.92.1 (`ImFontConfig::ExtraSizeScale`). Upgrade the two
+> together.
 
 ## Toolchain
 

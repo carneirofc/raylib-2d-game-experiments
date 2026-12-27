@@ -4,36 +4,38 @@
 
 namespace sc {
 
+template <class Fn>
+static void forEachCell(const SpatialGrid& g, const Rectangle& solid, Fn&& fn) {
+    const CellRange range = gridCells(g, solid);
+    for (int r = range.r0; r <= range.r1; ++r)
+        for (int c = range.c0; c <= range.c1; ++c)
+            fn(static_cast<std::size_t>(r) * g.cols + c);
+}
+
 void gridBuild(SpatialGrid& g, const Level& lv, float cellSize) {
-    g.cellSize = cellSize > 0.0f ? cellSize : 128.0f;
+    const float size = cellSize > 0.0f ? cellSize : 128.0f;
+    g.invCellSize = 1.0f / size;
 
     // Bound the grid to the level's world extent, with a margin for the off-screen
     // side walls that sit at x = -32 and x = worldW.
-    const float margin = g.cellSize;
-    g.originX = -margin;
-    g.originY = -margin;
-    float spanW = lv.worldW + 2.0f * margin;
-    float spanH = lv.worldH + 2.0f * margin;
-    g.cols = std::max(1, static_cast<int>(std::ceil(spanW / g.cellSize)));
-    g.rows = std::max(1, static_cast<int>(std::ceil(spanH / g.cellSize)));
+    g.originX = -size;
+    g.originY = -size;
+    g.cols = std::max(1, static_cast<int>(std::ceil((lv.worldW + 2.0f * size) / size)));
+    g.rows = std::max(1, static_cast<int>(std::ceil((lv.worldH + 2.0f * size) / size)));
 
-    g.cells.assign(static_cast<std::size_t>(g.cols) * g.rows, {});
-    g.visitStamp.assign(lv.solids.size(), 0);
-    g.queryEpoch = 0;
+    const std::size_t cellCount = static_cast<std::size_t>(g.cols) * g.rows;
+    g.cellStart.assign(cellCount + 1, 0);
+    for (const Rectangle& solid : lv.solids)
+        forEachCell(g, solid, [&](std::size_t cell) { ++g.cellStart[cell + 1]; });
+    for (std::size_t cell = 0; cell < cellCount; ++cell)
+        g.cellStart[cell + 1] += g.cellStart[cell];
 
-    auto clampCol = [&](int c) { return c < 0 ? 0 : (c >= g.cols ? g.cols - 1 : c); };
-    auto clampRow = [&](int r) { return r < 0 ? 0 : (r >= g.rows ? g.rows - 1 : r); };
-
-    for (std::size_t i = 0; i < lv.solids.size(); ++i) {
-        const Rectangle& s = lv.solids[i];
-        int c0 = clampCol(static_cast<int>((s.x - g.originX) / g.cellSize));
-        int r0 = clampRow(static_cast<int>((s.y - g.originY) / g.cellSize));
-        int c1 = clampCol(static_cast<int>((s.x + s.width  - g.originX) / g.cellSize));
-        int r1 = clampRow(static_cast<int>((s.y + s.height - g.originY) / g.cellSize));
-        for (int r = r0; r <= r1; ++r)
-            for (int c = c0; c <= c1; ++c)
-                g.cells[r * g.cols + c].push_back(static_cast<std::uint32_t>(i));
-    }
+    g.cellItems.resize(g.cellStart.back());
+    std::vector<std::uint32_t> cursor(g.cellStart.begin(), g.cellStart.end() - 1);
+    for (std::size_t i = 0; i < lv.solids.size(); ++i)
+        forEachCell(g, lv.solids[i], [&](std::size_t cell) {
+            g.cellItems[cursor[cell]++] = static_cast<std::uint32_t>(i);
+        });
 }
 
 } // namespace sc

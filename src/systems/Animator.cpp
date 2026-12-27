@@ -2,21 +2,19 @@
 
 namespace sc {
 
-void stepAnim(AnimState& st, const AnimationDef& def, float dt) {
-    int len = animLength(def);
-    if (len <= 0) return;
-    if (st.finished && !def.loop) return;
+void stepAnim(AnimState& st, const AnimClip& clip, float dt) {
+    if (clip.length == 0) return;
+    if (st.finished && !clip.loop) return;
 
     st.timer += dt;
-    float dur = animFrameDuration(def);
-    while (st.timer >= dur) {
-        st.timer -= dur;
-        if (st.frameIdx + 1 < len) {
+    while (st.timer >= clip.duration) {
+        st.timer -= clip.duration;
+        if (st.frameIdx + 1 < clip.length) {
             ++st.frameIdx;
-        } else if (def.loop) {
+        } else if (clip.loop) {
             st.frameIdx = 0;
         } else {
-            st.frameIdx = static_cast<std::uint16_t>(len - 1);
+            st.frameIdx = static_cast<std::uint16_t>(clip.length - 1);
             st.finished = true;
             break;
         }
@@ -25,10 +23,8 @@ void stepAnim(AnimState& st, const AnimationDef& def, float dt) {
 
 void animatorUpdate(World& w, const AnimationBank& bank, float dt) {
     for (std::size_t k = 0; k < w.aliveCount; ++k) {
-        const EntityIndex e = w.dense[k];
-        AnimState& st = w.anim[e];
-        if (!bankValid(bank, st.animId)) continue;
-        stepAnim(st, bank.defs[st.animId], dt);
+        AnimState& st = w.anim[w.dense[k]];
+        if (bankValid(bank, st.animId)) stepAnim(st, bank.clips[st.animId], dt);
     }
 }
 
