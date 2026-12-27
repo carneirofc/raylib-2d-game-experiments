@@ -18,7 +18,7 @@ struct AppCallbacks {
     std::function<void()>      init;         // after InitWindow + GL ready (load textures here)
     std::function<void(float)> fixedUpdate;  // one sim tick (dt = fixed step)
     std::function<void()>      onFrameStart; // per-frame, pre-update (hotkeys, requests, camera)
-    std::function<void()>      render;       // full frame: BeginDrawing .. EndDrawing
+    std::function<void(float)> render;       // full frame; arg = 0..1 progress toward the next sim tick
     std::function<void()>      shutdown;     // before CloseWindow
     std::function<bool()>      shouldQuit;   // optional: return true to end the loop (e.g. menu Quit)
 };

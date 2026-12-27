@@ -5,6 +5,7 @@ namespace sc {
 void movementUpdate(World& w, const Physics& phys, float dt) {
     for (std::size_t k = 0; k < w.aliveCount; ++k) {
         const EntityIndex e = w.dense[k];
+        if (w.flags[e] & FLAG_TRIGGER) continue;
         Vector2& v = w.vel[e];
         if (!(w.flags[e] & FLAG_NOGRAVITY)) {
             v.y += phys.gravity * dt;

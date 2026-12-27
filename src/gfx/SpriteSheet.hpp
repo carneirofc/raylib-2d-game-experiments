@@ -22,6 +22,8 @@ struct SpriteSheet {
     GridParams    grid{};
     int           cols  = 0; // derived
     int           rows  = 0; // derived
+    float         scale = 0.0f;      // world px per texel; 0 = stretch the frame over the body
+    bool          facesLeft = false; // art is drawn looking left
 };
 
 inline void sheetRecompute(SpriteSheet& s) {

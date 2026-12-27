@@ -13,6 +13,16 @@ namespace sc {
 // Animation names are resolved to a flat integer id ONCE at load time
 // ("player:run" -> 3). The hot loop stores and looks up only these ints.
 // Plain data; free functions below do the work.
+struct AnimClip {
+    std::uint32_t firstFrame = 0;
+    std::uint16_t length     = 0;
+    std::uint16_t texId      = 0;
+    float         duration   = 1.0f;
+    Vector2       drawSize   = {0.0f, 0.0f};
+    bool          loop       = true;
+    bool          facesLeft  = false;
+};
+
 struct AnimationBank {
     std::vector<SpriteSheet>   sheets;
     std::vector<std::string>   sheetName;
@@ -23,6 +33,9 @@ struct AnimationBank {
 
     std::unordered_map<std::string, int>           nameToId;    // "sheet:anim" -> flat id
     std::unordered_map<std::string, std::uint16_t> nameToSheet; // sheet name -> index
+
+    std::vector<AnimClip>  clips;
+    std::vector<Rectangle> clipFrames;
 };
 
 // Load assets/sprites/<name>.json into a sheet slot (new or reused). The JSON's
@@ -37,6 +50,8 @@ bool bankReloadSheet(AnimationBank& b, const std::string& name, TextureCache& te
 // Serialize a sheet (grid + animations) back to its JSON sidecar.
 bool bankSaveSheet(const AnimationBank& b, std::uint16_t idx);
 
+void bankBake(AnimationBank& b);
+
 // Resolve "sheet:anim" -> flat id, or -1 if unknown.
 int bankAnimId(const AnimationBank& b, const std::string& sheetAnim);
 
@@ -44,10 +59,10 @@ int bankAnimId(const AnimationBank& b, const std::string& sheetAnim);
 std::vector<int> bankAnimsOfSheet(const AnimationBank& b, std::uint16_t idx);
 
 inline bool bankValid(const AnimationBank& b, int id) {
-    return id >= 0 && id < static_cast<int>(b.defs.size());
+    return id >= 0 && id < static_cast<int>(b.clips.size());
 }
-inline const SpriteSheet& bankSheetForAnim(const AnimationBank& b, int id) {
-    return b.sheets[b.defSheet[id]];
+inline Rectangle bankFrame(const AnimationBank& b, const AnimClip& clip, std::uint16_t frameIdx) {
+    return b.clipFrames[clip.firstFrame + (frameIdx < clip.length ? frameIdx : 0)];
 }
 
 } // namespace sc

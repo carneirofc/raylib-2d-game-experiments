@@ -1,4 +1,5 @@
 #pragma once
+#include "audio/Synth.hpp"
 #include <raylib.h>
 #include <cstdint>
 #include <string>
@@ -18,6 +19,8 @@ struct SoundCache {
 // Returns a stable id for the path, loading on first request. Requires the audio
 // device to be initialised (see appRun).
 std::uint16_t sfxLoad(SoundCache& c, const std::string& path);
+// Same, but a sound whose file is missing is synthesized from `fallback`.
+std::uint16_t sfxLoadOr(SoundCache& c, const std::string& path, const SfxPatch& fallback);
 void          sfxUnloadAll(SoundCache& c);
 
 // Play id if it refers to a real, loaded sound; otherwise do nothing.

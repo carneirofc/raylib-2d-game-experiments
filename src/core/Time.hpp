@@ -28,4 +28,8 @@ inline bool timeConsume(FixedTimestep& t) {
     return false;
 }
 
+inline float timeAlpha(const FixedTimestep& t) {
+    return t.accumulator / t.step;
+}
+
 } // namespace sc

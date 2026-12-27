@@ -1,6 +1,7 @@
 #include "scene/AssetManifest.hpp"
 #include <nlohmann/json.hpp>
 #include <raylib.h>
+#include <array>
 #include <fstream>
 
 using nlohmann::json;
@@ -49,50 +50,66 @@ static std::string pngFromJson(const std::string& jsonPath) {
     return p + ".png";
 }
 
-bool manifestLoad(AnimationBank& bank, TextureCache& textures, const char* manifestPath,
-                  PlayerAnims& outPlayer, int& outCrowdAnim) {
-    std::ifstream f(manifestPath);
-    if (!f) {
-        TraceLog(LOG_WARNING, "manifestLoad: cannot open %s", manifestPath);
-        return false;
+static constexpr std::array<const char*, ROLE_COUNT> kRoleNames{
+    "player", "crowd",  "bullet",
+    "patrol", "chaser", "sentry", "flyer",  "coward",
+    "coin",   "heart",  "spikes", "spring", "checkpoint", "goal",
+};
+
+static RoleDef parseRole(const json& r, const AnimationBank& bank) {
+    const auto animOr = [&](const char* key, int fallback) {
+        const int id = bankAnimId(bank, r.value(key, std::string{}));
+        return id >= 0 ? id : fallback;
+    };
+    RoleDef def;
+    def.idle = animOr("idle", -1);
+    def.run  = animOr("run", def.idle);
+    def.jump = animOr("jump", def.run);
+    if (r.contains("size")) {
+        const auto size = r.at("size").get<std::array<float, 2>>();
+        def.size = {size[0], size[1]};
     }
-    json j;
+    return def;
+}
+
+static json readManifest(const char* path) {
+    std::ifstream f(path);
+    if (!f) TraceLog(LOG_WARNING, "manifest: cannot open %s", path);
+    return f ? json::parse(f) : json::object();
+}
+
+bool manifestLoadSheets(AnimationBank& bank, TextureCache& textures, const char* manifestPath) {
     try {
-        f >> j;
-    } catch (const std::exception& e) {
-        TraceLog(LOG_WARNING, "manifestLoad: parse error in %s: %s", manifestPath, e.what());
-        return false;
-    }
-
-    std::string assetDir = j.value("assetDir", std::string{});
-
-    if (j.contains("sheets")) {
-        for (const auto& sh : j["sheets"]) {
-            std::string name = sh.value("name", std::string{});
-            std::string jsonPath = sh.value("json", std::string{});
+        const json        j        = readManifest(manifestPath);
+        const std::string assetDir = j.value("assetDir", std::string{});
+        bool              loaded   = j.contains("sheets");
+        for (const auto& sh : j.value("sheets", json::array())) {
+            const std::string name     = sh.value("name", std::string{});
+            const std::string jsonPath = sh.value("json", std::string{});
             if (name.empty() || jsonPath.empty()) continue;
             if (sh.value("generateIfMissing", false))
                 generatePlaceholder(pngFromJson(jsonPath), jsonPath);
-            bankLoadSheet(bank, name, jsonPath, assetDir, textures);
+            loaded = bankLoadSheet(bank, name, jsonPath, assetDir, textures) && loaded;
         }
+        return loaded;
+    } catch (const json::exception& e) {
+        TraceLog(LOG_WARNING, "manifest: bad data in %s: %s", manifestPath, e.what());
+        return false;
     }
+}
 
-    // Resolve named roles into concrete ids. Missing names resolve to -1.
-    outPlayer = PlayerAnims{};
-    outCrowdAnim = -1;
-    if (j.contains("roles")) {
-        const auto& roles = j["roles"];
-        if (roles.contains("player")) {
-            const auto& p = roles["player"];
-            outPlayer.idle = bankAnimId(bank, p.value("idle", std::string{}));
-            outPlayer.run  = bankAnimId(bank, p.value("run",  std::string{}));
-            outPlayer.jump = bankAnimId(bank, p.value("jump", std::string{}));
-        }
-        if (roles.contains("crowd"))
-            outCrowdAnim = bankAnimId(bank, roles["crowd"].value("idle", std::string{}));
+bool manifestLoadRoles(const AnimationBank& bank, const char* manifestPath, RoleTable& roles) {
+    try {
+        const json j = readManifest(manifestPath);
+        if (!j.contains("roles")) return false;
+        const json& named = j.at("roles");
+        for (std::size_t i = 0; i < roles.size(); ++i)
+            if (named.contains(kRoleNames[i])) roles[i] = parseRole(named.at(kRoleNames[i]), bank);
+        return true;
+    } catch (const json::exception& e) {
+        TraceLog(LOG_WARNING, "manifest: bad data in %s: %s", manifestPath, e.what());
+        return false;
     }
-
-    return true;
 }
 
 } // namespace sc

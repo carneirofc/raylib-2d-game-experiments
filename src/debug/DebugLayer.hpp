@@ -20,8 +20,7 @@ void debugHotkeys(DebugLayer& d);
 // Apply queued spawn/despawn requests against the scene (call once per frame).
 void debugApplyRequests(DebugLayer& d, Scene& s);
 
-// Render the full debug pass (own rlImGuiBegin/End). drawn = entities drawn this
-// frame, surfaced in the HUD.
-void debugDraw(DebugLayer& d, Scene& s, int drawn);
+// Render the full debug pass (own rlImGuiBegin/End). `stats` is surfaced in the HUD.
+void debugDraw(DebugLayer& d, Scene& s, const RenderStats& stats);
 
 } // namespace sc

@@ -1,14 +1,19 @@
 #pragma once
+#include "scene/TileMap.hpp"
 #include <raylib.h>
+#include <string>
 #include <vector>
 
 namespace sc {
 
-// The level is just a list of solid rectangles in world pixels. Owned by the
+// The level is a list of solid rectangles in world pixels, plus an optional tile
+// map that only affects how they look. Owned by the
 // scene. Collision resolves entity AABBs against these (broad-phased by the
 // SpatialGrid); rendering draws them for visualization.
 struct Level {
+    std::string            name;
     std::vector<Rectangle> solids;
+    TileMap                tiles;
     float worldW = 0.0f;
     float worldH = 0.0f;
 };

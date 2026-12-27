@@ -1,0 +1,5 @@
+foreach(tool bench capture)
+  add_executable(${tool} ${tool}.cpp)
+  target_link_libraries(${tool} PRIVATE game)
+  sc_warnings(${tool})
+endforeach()

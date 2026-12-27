@@ -115,7 +115,7 @@ void spriteEditorDraw(SpriteEditor& ed, bool& open, AnimationBank& bank, Texture
         if (ImGui::Button("step") && !d.frames.empty())
             ed.preview.frameIdx = static_cast<std::uint16_t>((ed.preview.frameIdx + 1) % d.frames.size());
         if (ed.previewPlaying && !d.frames.empty())
-            stepAnim(ed.preview, d, GetFrameTime());
+            stepAnim(ed.preview, bank.clips[animId], GetFrameTime());
 
         if (!d.frames.empty()) {
             int frame = d.frames[ed.preview.frameIdx % d.frames.size()];
@@ -129,6 +129,8 @@ void spriteEditorDraw(SpriteEditor& ed, bool& open, AnimationBank& bank, Texture
     } else {
         ImGui::TextDisabled("(this sheet has no animations)");
     }
+
+    bankBake(bank);
 
     // --- Save / Reload ---
     ImGui::SeparatorText("File");
