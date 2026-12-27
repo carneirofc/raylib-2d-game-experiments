@@ -1,5 +1,10 @@
 # sidescroler
 
+[![Latest release](https://img.shields.io/github/v/release/carneirofc/raylib-2d-game-experiments)](https://github.com/carneirofc/raylib-2d-game-experiments/releases)
+![C++23](https://img.shields.io/badge/C%2B%2B23-00599C?logo=cplusplus&logoColor=white)
+![CMake 3.20+](https://img.shields.io/badge/CMake%203.20%2B-064F8C?logo=cmake&logoColor=white)
+![raylib](https://img.shields.io/badge/raylib-000000)
+
 A 2D sprite-based sidescroller written from scratch in **C++23** — no game engine.
 Built as a data-oriented (ECS-lite) sandbox aimed at thousands of entities at 60fps.
 
